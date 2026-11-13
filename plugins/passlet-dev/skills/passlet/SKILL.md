@@ -1,6 +1,6 @@
 ---
 name: passlet
-description: Use Passlet for authenticated GitHub operations through Git, gh, or the GitHub API. Reuse approved access, request only the scope needed, and recover from transient failures without interrupting the task.
+description: Use Passlet for authenticated GitHub and Cloudflare operations through Git, gh, or the GitHub API. Reuse approved access, request only the scope needed, and recover from transient failures without interrupting the task.
 ---
 
 # GitHub access through Passlet
@@ -72,3 +72,9 @@ Keep shell tracing disabled and send the authorization header only to `https://a
 ## Connection setup
 
 Use the configured endpoint. Local agents default to the private Unix socket; remote agents use their configured SSH-forwarded socket or Tailscale HTTPS origin. Do not guess another agent's endpoint. Run `passlet doctor` only when diagnosing the connection, it requires approval. Use `passlet approver doctor` to diagnose the Mac's local service. For pairing requested by the user, follow [pairing setup](https://passlet.dev/docs/guides/setup.md#pair-agents).
+
+## Cloudflare access
+
+Use `passlet exec --provider cloudflare --zones ZONE_ID --permissions dns:read -- COMMAND` for zone operations. Use `--account ACCOUNT_ID` for account permissions. Specify up to three zone IDs and four permissions. Passlet reuses a grant only for the same resources and permission levels with at least one minute remaining. The child receives `CLOUDFLARE_API_TOKEN` and, for account grants, `CLOUDFLARE_ACCOUNT_ID`.
+
+Configure the parent credential on the Mac with `passlet approver cloudflare setup`. For requested diagnostics, use `passlet doctor --provider cloudflare`. Both require native approval.

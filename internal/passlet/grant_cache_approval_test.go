@@ -185,3 +185,39 @@ func TestRepositoryReusesWideGrantOffline(t *testing.T) {
 		})
 	}
 }
+
+func TestCloudflareCacheOffline(t *testing.T) {
+	for _, account := range []string{"", cfAccount} {
+		t.Run("account-"+account, func(t *testing.T) {
+			request := cfRequest()
+			request.Account = account
+			if account != "" {
+				request.Zones = nil
+			} else {
+				request.Zones = []string{cfZone, cfAccount}
+			}
+			grant := Grant{ID: "grant", Provider: "cloudflare", Token: "child-token", CloudflareTokenID: cfChild, Account: account, Zones: request.Zones, Permissions: request.Permissions, ExpiresAt: time.Now().Add(time.Hour)}
+			endpoint, server := cacheApprover(t, func(w http.ResponseWriter, r *http.Request) { json.NewEncoder(w).Encode(grant) })
+			if _, err := RequestCachedGrant(context.Background(), endpoint, request); err != nil {
+				t.Fatal(err)
+			}
+			server.Close()
+			if account == "" {
+				request.Zones = []string{cfAccount, cfZone}
+			}
+			if got, err := RequestCachedGrant(context.Background(), endpoint, request); err != nil || got.ID != grant.ID {
+				t.Fatal("offline match", err)
+			}
+			for _, other := range []Request{
+				{Provider: "cloudflare", Zones: []string{cfZone}, Permissions: request.Permissions},
+				{Provider: "cloudflare", Account: cfToken, Permissions: request.Permissions},
+				{Provider: "cloudflare", Account: account, Zones: request.Zones, Permissions: map[string]string{"dns": "read"}},
+				cacheFixtureRequest(),
+			} {
+				if _, err := RequestCachedGrant(context.Background(), endpoint, other); err == nil {
+					t.Fatal("unexpected reuse", other)
+				}
+			}
+		})
+	}
+}

@@ -471,3 +471,45 @@ func TestRejectedGrantEvictionWaitsForPendingApproval(t *testing.T) {
 		}
 	})
 }
+
+func TestCloudflareCacheVerification(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		status  int
+		body    string
+		discard bool
+	}{
+		{"active", 200, `{"success":true,"result":{"id":"child","status":"active"}}`, false},
+		{"disabled", 200, `{"success":true,"result":{"id":"child","status":"disabled"}}`, true},
+		{"invalid", 403, `{"errors":[{"code":1000,"message":"Invalid API Token"}]}`, true},
+		{"denied", 403, `{"errors":[{"code":1234,"message":"Denied"}]}`, false},
+		{"malformed", 500, "busy", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			testkeys.Write(t, os.Getenv("HOME"))
+			const endpoint = "unix:///unavailable"
+			path, err := grantCachePath(endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := Grant{Provider: "cloudflare", CloudflareTokenID: "child", Token: "fixture-token"}
+			saveCacheFixture(t, path, []Grant{g})
+			prev := http.DefaultTransport
+			t.Cleanup(func() { http.DefaultTransport = prev })
+			http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.String() != "https://api.cloudflare.com/client/v4/user/tokens/verify" || r.Header.Get("Authorization") != "Bearer "+g.Token {
+					t.Fatal("wrong verification request")
+				}
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+			})
+			if err := DiscardRejectedGrant(context.Background(), endpoint, g); err != nil {
+				t.Fatal(err)
+			}
+			stored, err := readCachedGrants(path)
+			if err != nil || (len(stored) == 0) != tc.discard {
+				t.Fatal("incorrect eviction", err)
+			}
+		})
+	}
+}

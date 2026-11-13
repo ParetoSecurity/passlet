@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,7 +23,15 @@ const maxCachedGrants = 128
 func GrantCacheDir() string { return filepath.Join(StateDir(), "grants") }
 
 func grantCovers(g Grant, r Request) bool {
-	if g.ID == "" || g.Token == "" || g.User == "" || time.Until(g.ExpiresAt) < time.Minute || time.Until(g.ExpiresAt) > 8*time.Hour+time.Minute {
+	if g.ID == "" || g.Token == "" || g.Provider != r.Provider || time.Until(g.ExpiresAt) < time.Minute || time.Until(g.ExpiresAt) > 8*time.Hour+time.Minute {
+		return false
+	}
+	if r.Provider == "cloudflare" {
+		return cloudflareID.MatchString(g.CloudflareTokenID) && time.Until(g.ExpiresAt) <= time.Hour+time.Minute &&
+			g.Organization == "" && len(g.Repositories) == 0 && g.Account == r.Account &&
+			slices.Equal(g.Zones, r.Zones) && maps.Equal(g.Permissions, r.Permissions)
+	}
+	if g.User == "" {
 		return false
 	}
 	if r.Organization != "" && g.Organization != r.Organization || r.Account != "" && g.Account != r.Account {
@@ -72,13 +81,17 @@ func grantCacheIdentity(endpoint string) (string, error) {
 	return endpoint + "\n" + connection.Approver + "\n" + keyID(private.Public().(ed25519.PublicKey)), nil
 }
 
-func grantCachePath(endpoint string) (string, error) {
+func grantCachePath(endpoint, provider string) (string, error) {
 	identity, err := grantCacheIdentity(endpoint)
 	if err != nil {
 		return "", err
 	}
 	digest := sha256.Sum256([]byte(identity))
-	return filepath.Join(GrantCacheDir(), hex.EncodeToString(digest[:])+".json"), nil
+	name := hex.EncodeToString(digest[:])
+	if provider == "cloudflare" {
+		name += "-cloudflare"
+	}
+	return filepath.Join(GrantCacheDir(), name+".json"), nil
 }
 
 func openCacheFile(path string, flags int) (*os.File, error) {
@@ -157,7 +170,7 @@ func RequestCachedGrant(ctx context.Context, endpoint string, request Request) (
 	if err := request.Validate(); err != nil {
 		return Grant{}, err
 	}
-	path, err := grantCachePath(endpoint)
+	path, err := grantCachePath(endpoint, request.Provider)
 	if err != nil {
 		return Grant{}, err
 	}
@@ -192,7 +205,7 @@ func RequestCachedGrant(ctx context.Context, endpoint string, request Request) (
 	if err != nil {
 		return Grant{}, err
 	}
-	current, err := grantCachePath(endpoint)
+	current, err := grantCachePath(endpoint, request.Provider)
 	if err != nil || current != path {
 		return Grant{}, errors.New("pairing_changed_during_request")
 	}
@@ -212,26 +225,53 @@ func RequestCachedGrant(ctx context.Context, endpoint string, request Request) (
 // can reflect missing permissions or a partial write, not a rejected token.
 func DiscardRejectedGrant(ctx context.Context, endpoint string, grant Grant) error {
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user", nil)
+	url := "https://api.github.com/user"
+	if grant.Provider == "cloudflare" {
+		url = "https://api.cloudflare.com/client/v4/user/tokens/verify"
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil { // coverage-ignore: The URL and method are constants and callers supply a non-nil context.
 		return err
 	}
 	request.Header.Set("Authorization", "Bearer "+grant.Token)
-	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "Passlet")
 	response, err := client.Do(request)
 	if err != nil {
 		return nil
 	}
-	_ = response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized {
+	defer func() { _ = response.Body.Close() }()
+	rejected := response.StatusCode == http.StatusUnauthorized
+	if grant.Provider == "cloudflare" && !rejected {
+		var reply struct {
+			Success bool
+			Result  struct{ ID, Status string }
+			Errors  []struct {
+				Code    int
+				Message string
+			}
+		}
+		if json.NewDecoder(io.LimitReader(response.Body, 8192)).Decode(&reply) == nil {
+			if response.StatusCode == http.StatusOK && reply.Success && reply.Result.ID == grant.CloudflareTokenID {
+				rejected = reply.Result.Status == "disabled" || reply.Result.Status == "expired"
+			}
+			if !reply.Success && (response.StatusCode == 400 || response.StatusCode == 403) {
+				for _, problem := range reply.Errors {
+					if problem.Code == 1000 && strings.EqualFold(problem.Message, "Invalid API Token") {
+						rejected = true
+					}
+				}
+			}
+		}
+	}
+	if !rejected {
 		return nil
 	}
 	return discardCachedGrant(ctx, endpoint, grant)
 }
 
 func discardCachedGrant(ctx context.Context, endpoint string, rejected Grant) error {
-	path, err := grantCachePath(endpoint)
+	path, err := grantCachePath(endpoint, rejected.Provider)
 	if err != nil {
 		return err
 	}
@@ -252,7 +292,7 @@ func discardCachedGrant(ctx context.Context, endpoint string, rejected Grant) er
 		return err
 	}
 	count := len(grants)
-	grants = slices.DeleteFunc(grants, func(grant Grant) bool { return grant.Token == rejected.Token })
+	grants = slices.DeleteFunc(grants, func(grant Grant) bool { return grant.Provider == rejected.Provider && grant.Token == rejected.Token })
 	if len(grants) == count {
 		return nil
 	}

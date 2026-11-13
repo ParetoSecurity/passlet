@@ -38,6 +38,7 @@ Usage: passlet approver <command>
 Commands:
   agents        List or revoke paired Agents
   audit         Show audit history
+  cloudflare    Manage Cloudflare credentials
   doctor        Check service health and credentials
   github        Manage GitHub credentials
   pair          Create a one-time pairing code
@@ -70,6 +71,8 @@ func approverCommand(ctx context.Context, args []string, showOverview func(conte
 			return err
 		}
 		return showOverview(ctx)
+	case "cloudflare":
+		return cloudflareCommand(ctx, args[1:])
 	case "github":
 		return githubOverview(ctx, args[1:])
 	case "audit":
@@ -141,6 +144,8 @@ func approverWithCommand(ctx context.Context, args []string, command overviewCom
 	forwarder := passlet.NewSSHAgentForwarder()
 	forwarder.Socket = config.SSHAgentSocket
 	handler := passlet.NewServer(passlet.NativeHelper{Path: *helper}, passlet.NewGitHub(), a)
+	handler.Cloudflare = passlet.NewCloudflare()
+	handler.CloudflareApproval = passlet.NativeHelper{Path: *helper, Provider: "cloudflare"}
 	mux := http.NewServeMux()
 	mux.Handle("/v1/ssh-agent", forwarder)
 	mux.Handle("/", handler)
@@ -186,10 +191,12 @@ func githubOverview(ctx context.Context, args []string) error {
 
 func localDiagnostics(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("approver doctor", flag.ContinueOnError)
+	provider := fs.String("provider", "", "credential provider: github (default) or cloudflare")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(), `Check service health and credentials on this Mac. Inspects the shared local/SSH socket and Tailscale connection.
 
-Requires Touch ID approval to verify saved credentials.`)
+Requires Touch ID approval to verify saved credentials.
+Use --provider cloudflare to check Cloudflare instead of GitHub.`)
 	}
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -197,5 +204,5 @@ Requires Touch ID approval to verify saved credentials.`)
 	if fs.NArg() != 0 {
 		return errors.New("unexpected_arguments")
 	}
-	return diagnoseEndpoint(ctx, "unix://"+passlet.DefaultSocket(), "darwin")
+	return diagnoseEndpoint(ctx, "unix://"+passlet.DefaultSocket(), "darwin", *provider)
 }

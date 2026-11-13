@@ -26,33 +26,39 @@ Feature: Show command help
       When I run `passlet doctor --help`
       Then the terminal shows:
         """
-        Check your Approver connection and verify GitHub access. Requires approval on your Approver Mac.
+        Check your Approver connection and verify provider access. Requires approval on your Approver Mac.
 
         Usage of doctor:
           --endpoint string
                 override the environment, saved endpoint, or default local socket
+          --provider string
+                credential provider: github (default) or cloudflare
         """
 
     Scenario: Show exec help
       When I run `passlet exec --help`
       Then the terminal shows:
         """
-        Run a command with scoped GitHub access. Reuse a matching cached grant or request approval on a cache miss. Use --grant with a saved file or Bash/Zsh process substitution to run without requesting approval. Put the command after --.
+        Run a command with scoped access. Reuse a matching cached grant or request approval on a cache miss. Use --grant with a saved file or Bash/Zsh process substitution to run without requesting approval. Put the command after --.
 
         Example:
           passlet exec --repos alice/repo --permissions contents:read -- gh repo view alice/repo
 
         Usage of exec:
           --account string
-                account-wide permission target (exclusive with --repos/--org)
+                GitHub handle or Cloudflare account ID (exclusive with --repos/--org/--zones)
           --grant string
                 grant JSON file or process-substitution path (exclusive with scope options)
           --org string
                 organization-wide permission target (exclusive with --repos/--account)
           --permissions string
-                comma-separated permission:read|write|admin list
+                comma-separated permission:level list (Cloudflare: read|write|run|revoke)
+          --provider string
+                credential provider: github (default) or cloudflare
           --repos string
                 comma-separated owner/repository list
+          --zones string
+                comma-separated Cloudflare zone IDs (exclusive with --account)
         """
 
     Scenario: Show request help
@@ -70,7 +76,7 @@ Feature: Show command help
 
         Usage of request:
           --account string
-                account-wide permission target (exclusive with --repos/--org)
+                GitHub handle or Cloudflare account ID (exclusive with --repos/--org/--zones)
           --no-cache
                 bypass cache lookup and storage, requiring fresh approval on every call
           --org string
@@ -78,11 +84,15 @@ Feature: Show command help
           --out string
                 write grant JSON to a new mode-0600 file
           --permissions string
-                comma-separated permission:read|write|admin list
+                comma-separated permission:level list (Cloudflare: read|write|run|revoke)
+          --provider string
+                credential provider: github (default) or cloudflare
           --repos string
                 comma-separated owner/repository list
           --stdout
                 write grant JSON to stdout
+          --zones string
+                comma-separated Cloudflare zone IDs (exclusive with --account)
         """
 
   Rule: Approver commands
@@ -107,6 +117,7 @@ Feature: Show command help
         Check service health and credentials on this Mac. Inspects the shared local/SSH socket and Tailscale connection.
 
         Requires Touch ID approval to verify saved credentials.
+        Use --provider cloudflare to check Cloudflare instead of GitHub.
         """
 
     Scenario: Show approver start help

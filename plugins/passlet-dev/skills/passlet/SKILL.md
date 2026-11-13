@@ -1,6 +1,6 @@
 ---
 name: passlet
-description: Use Passlet for authenticated GitHub operations through Git, gh, or the GitHub API. Reuse approved access, request only the scope needed, and recover from transient failures without interrupting the task.
+description: Use Passlet for authenticated GitHub and Cloudflare operations through Git, gh, or the GitHub API. Reuse approved access, request only the scope needed, and recover from transient failures without interrupting the task.
 ---
 
 # GitHub access through Passlet
@@ -72,3 +72,21 @@ Keep shell tracing disabled and send the authorization header only to `https://a
 ## Connection setup
 
 Use the configured endpoint. Local agents default to the private Unix socket; remote agents use their configured SSH-forwarded socket or Tailscale HTTPS origin. Do not guess another agent's endpoint. Run `passlet doctor` only when diagnosing the connection, it requires approval. Use `passlet approver doctor` to diagnose the Mac's local service. For pairing requested by the user, follow [pairing setup](https://passlet.dev/docs/guides/setup.md#pair-agents).
+
+## Cloudflare access
+
+Infer the zone and permission from the task. For “add a foo subdomain to niteo.co”, request `dns:write` for `niteo.co`. On the Approver Mac, resolve the domain from the catalog created by Cloudflare setup. Read only the matching ID:
+
+```sh
+zone_id=$(jq -er --arg domain niteo.co '
+  [.zones | to_entries[] | select((.value | ascii_downcase) == ($domain | ascii_downcase))]
+  | if length == 1 then .[0].key else error("expected one matching Cloudflare zone") end
+' "$HOME/.local/share/passlet/cloudflare-resources.json") &&
+  passlet request --provider cloudflare --zones "$zone_id" --permissions dns:write
+```
+
+Use the domain from the request in place of `niteo.co`. If the catalog is missing or stale, have the user run `passlet approver cloudflare setup` on the Mac. An ambiguous match needs account clarification. Ask for the DNS record type and destination if the task leaves those unspecified.
+
+Use `passlet exec --provider cloudflare --zones ZONE_ID --permissions dns:read -- COMMAND` for zone operations. Use `--account ACCOUNT_ID` for account permissions. Specify up to three zone IDs and four permissions. Passlet reuses a grant only for the same resources and permission levels with at least one minute remaining. The child receives `CLOUDFLARE_API_TOKEN` and, for account grants, `CLOUDFLARE_ACCOUNT_ID`.
+
+Configure the parent credential on the Mac with `passlet approver cloudflare setup`. For requested diagnostics, use `passlet doctor --provider cloudflare`. Both require native approval.

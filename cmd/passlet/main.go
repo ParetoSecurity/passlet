@@ -83,19 +83,21 @@ Request and use cached access:
 Fresh approval without cache lookup or storage (Bash/Zsh):
   passlet exec --grant <(passlet request --no-cache --stdout --repos alice/repo --permissions contents:read) -- gh repo view alice/repo`
 		if os.Args[1] == "exec" {
-			description = `Run a command with scoped GitHub access. Reuse a matching cached grant or request approval on a cache miss. Use --grant with a saved file or Bash/Zsh process substitution to run without requesting approval. Put the command after --.
+			description = `Run a command with scoped access. Reuse a matching cached grant or request approval on a cache miss. Use --grant with a saved file or Bash/Zsh process substitution to run without requesting approval. Put the command after --.
 
 Example:
   passlet exec --repos alice/repo --permissions contents:read -- gh repo view alice/repo`
 		}
 		fs := commandFlags(os.Args[1], description, "endpoint")
-		var endpoint, repos, org, account, perms, out, grantFile string
+		var endpoint, repos, org, account, perms, out, grantFile, provider, zones string
 		var noCache, stdout bool
 		fs.StringVar(&endpoint, "endpoint", "", "override the environment, saved endpoint, or default local socket")
+		fs.StringVar(&provider, "provider", "", "credential provider: github (default) or cloudflare")
+		fs.StringVar(&zones, "zones", "", "comma-separated Cloudflare zone IDs (exclusive with --account)")
 		fs.StringVar(&repos, "repos", "", "comma-separated owner/repository list")
 		fs.StringVar(&org, "org", "", "organization-wide permission target (exclusive with --repos/--account)")
-		fs.StringVar(&account, "account", "", "account-wide permission target (exclusive with --repos/--org)")
-		fs.StringVar(&perms, "permissions", "", "comma-separated permission:read|write|admin list")
+		fs.StringVar(&account, "account", "", "GitHub handle or Cloudflare account ID (exclusive with --repos/--org/--zones)")
+		fs.StringVar(&perms, "permissions", "", "comma-separated permission:level list (Cloudflare: read|write|run|revoke)")
 		if os.Args[1] == "request" {
 			fs.BoolVar(&noCache, "no-cache", false, "bypass cache lookup and storage, requiring fresh approval on every call")
 			fs.BoolVar(&stdout, "stdout", false, "write grant JSON to stdout")
@@ -112,10 +114,10 @@ Example:
 		if noCache && !stdout && out == "" {
 			return errors.New("--no-cache requires --stdout or --out")
 		}
-		if grantFile != "" && (repos != "" || org != "" || account != "" || perms != "" || endpoint != "") {
+		if grantFile != "" && (repos != "" || org != "" || account != "" || perms != "" || endpoint != "" || zones != "" || provider != "") {
 			return errors.New("--grant and scope options are mutually exclusive")
 		}
-		if os.Args[1] == "exec" && grantFile == "" && repos == "" && org == "" && account == "" {
+		if os.Args[1] == "exec" && grantFile == "" && repos == "" && org == "" && account == "" && zones == "" {
 			return errors.New("exec requires --grant or scope options")
 		}
 		var grant passlet.Grant
@@ -129,14 +131,20 @@ Example:
 				return errors.New("grant_expired_or_invalid")
 			}
 		} else {
-			requested := passlet.Request{Agent: inferAgentName(), Organization: org, Account: account, Permissions: map[string]string{}}
+			if provider == "github" {
+				provider = ""
+			}
+			requested := passlet.Request{Provider: provider, Agent: inferAgentName(), Organization: org, Account: account, Permissions: map[string]string{}}
+			if zones != "" {
+				requested.Zones = strings.Split(zones, ",")
+			}
 			if repos != "" {
 				requested.Repositories = strings.Split(repos, ",")
 			}
 			for _, p := range strings.Split(perms, ",") {
 				kv := strings.Split(p, ":")
 				if len(kv) != 2 {
-					return errors.New("permissions must be comma-separated name:read|write|admin")
+					return errors.New("permissions must be comma-separated name:level pairs")
 				}
 				if _, ok := requested.Permissions[kv[0]]; ok {
 					return errors.New("duplicate_permission")
@@ -160,7 +168,11 @@ Example:
 				return err
 			}
 		}
-		fmt.Fprintf(os.Stderr, "Grant %s for %s expires %s\n", grant.ID, grant.User, grant.ExpiresAt.Format(time.RFC3339))
+		identity := grant.User
+		if grant.Provider == "cloudflare" {
+			identity = "Cloudflare token " + grant.CloudflareTokenID
+		}
+		fmt.Fprintf(os.Stderr, "Grant %s for %s expires %s\n", grant.ID, identity, grant.ExpiresAt.Format(time.RFC3339))
 		if os.Args[1] == "request" {
 			if out != "" {
 				f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -178,6 +190,12 @@ Example:
 		args := fs.Args()
 		if len(args) == 0 {
 			return errors.New("exec requires -- COMMAND [ARGS]")
+		}
+		if grant.Provider == "cloudflare" {
+			return commandResult(ctx, endpoint, grantFile, grant, execCloudflare(ctx, grant, args))
+		}
+		if grant.Provider != "" {
+			return errors.New("invalid_provider")
 		}
 		// Temporary credential helper serves the token only to github.com. Git receives
 		// it via stdin/stdout, never via a URL, process argument, or persisted config.
@@ -219,16 +237,7 @@ Example:
 			}
 		}
 		cmd.Env = env
-		if err = cmd.Run(); err != nil {
-			var exited *exec.ExitError
-			if grantFile == "" && errors.As(err, &exited) && ctx.Err() == nil {
-				if cacheErr := passlet.DiscardRejectedGrant(ctx, endpoint, grant); cacheErr != nil {
-					return fmt.Errorf("command_failed: grant_cache_update_failed: %w", cacheErr)
-				}
-			}
-			return errors.New("command_failed")
-		}
-		return nil
+		return commandResult(ctx, endpoint, grantFile, grant, cmd.Run())
 	case "git-credential":
 		if len(os.Args) < 3 || os.Args[2] != "get" {
 			return nil
@@ -255,4 +264,38 @@ Example:
 	default:
 		return errors.New("unknown command")
 	}
+}
+
+func execCloudflare(ctx context.Context, grant passlet.Grant, args []string) error {
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		switch key {
+		case "CF_ACCOUNT_ID", "CF_API_BASE_URL", "CF_API_EMAIL", "CF_API_KEY", "CF_API_TOKEN", "CF_EMAIL",
+			"CLOUDFLARE_ACCESS_CLIENT_ID", "CLOUDFLARE_ACCESS_CLIENT_SECRET", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_BASE_URL",
+			"CLOUDFLARE_API_EMAIL", "CLOUDFLARE_API_HEADERS", "CLOUDFLARE_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_EMAIL",
+			"WRANGLER_BASIN_SQL_AUTH_TOKEN", "WRANGLER_R2_SQL_AUTH_TOKEN":
+			continue
+		}
+		cmd.Env = append(cmd.Env, entry)
+	}
+	cmd.Env = append(cmd.Env, "CLOUDFLARE_API_TOKEN="+grant.Token)
+	if grant.Account != "" {
+		cmd.Env = append(cmd.Env, "CLOUDFLARE_ACCOUNT_ID="+grant.Account)
+	}
+	return cmd.Run()
+}
+
+func commandResult(ctx context.Context, endpoint, grantFile string, grant passlet.Grant, err error) error {
+	if err == nil {
+		return nil
+	}
+	var exited *exec.ExitError
+	if grantFile == "" && errors.As(err, &exited) && ctx.Err() == nil {
+		if cacheErr := passlet.DiscardRejectedGrant(ctx, endpoint, grant); cacheErr != nil {
+			return fmt.Errorf("command_failed: grant_cache_update_failed: %w", cacheErr)
+		}
+	}
+	return errors.New("command_failed")
 }

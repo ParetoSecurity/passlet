@@ -71,12 +71,12 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.verify.outputs.sha }}
       # Nix exports Bash 4+ syntax; macOS ships Bash 3.2. Bootstrap from our pin.
-      - uses: cachix/install-nix-action@v31.11.5
+      - uses: cachix/install-nix-action@v32.0.0
       - name: Select pinned Bash for macOS
         run: |
           bash_path=$(nix-build ./nix --attr bash --no-out-link)
           echo "$bash_path/bin" >> "$GITHUB_PATH"
-      - uses: teamniteo/gha-actions/nix@v46
+      - uses: teamniteo/gha-actions/nix@v47
         with:
           cache: devenv
       - name: Import Developer ID certificate and profile

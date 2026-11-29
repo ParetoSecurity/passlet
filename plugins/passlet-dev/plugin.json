@@ -2,5 +2,10 @@
   "name": "passlet-dev",
   "version": "0.12.1",
   "description": "Request scoped GitHub credentials with approval on your Mac.",
-  "license": "MIT"
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true
+    }
+  }
 }

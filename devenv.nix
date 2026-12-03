@@ -1,4 +1,4 @@
-{ pkgs, inputs, config, ... }: {
+{ pkgs, config, ... }: {
   packages = with pkgs; [
     bash
     go_1_27
@@ -16,7 +16,13 @@
   env.PASSLET_DEVENV = "1";
 
   enterShell = ''
-    python3 "${config.devenv.root}/scripts/sync-agent-conventions.py" "${inputs.niteo-agents}" "${config.devenv.root}"
+    for link in "${config.devenv.root}"/.agents/* "${config.devenv.root}"/.agents/skills/*; do
+      if [ -L "$link" ]; then
+        case "$(readlink "$link")" in
+          /nix/store/*) rm "$link" ;;
+        esac
+      fi
+    done
   '';
 
   scripts.check.exec = "make check";

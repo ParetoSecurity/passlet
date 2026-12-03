@@ -21,7 +21,12 @@ let
     ssh_agent_socket = cfg.service.sshAgentSocket;
   };
   tailscaleCli = pkgs.writeShellScriptBin "tailscale" ''
-    if [ ! -f /Library/LaunchDaemons/com.tailscale.tailscaled.plist ] && [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
+    for plist in com.tailscale.tailscaled homebrew.mxcl.tailscale sh.brew.tailscale; do
+      if [ -f "/Library/LaunchDaemons/$plist.plist" ]; then
+        exec ${pkgs.tailscale}/bin/tailscale --socket=/var/run/tailscaled.socket "$@"
+      fi
+    done
+    if [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
       export TAILSCALE_BE_CLI=1
       exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
     fi

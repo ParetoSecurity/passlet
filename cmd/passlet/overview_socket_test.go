@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"passlet.dev/passlet/internal/passlet"
 )
@@ -44,14 +45,20 @@ func TestOverviewChecksTailscaleLoopback(t *testing.T) {
 
 func TestOverviewUnverifiedSockets(t *testing.T) {
 	for _, tc := range []struct {
-		config   string
-		tailDown bool
-		want     string
+		config    string
+		tailDown  bool
+		forbidden bool
+		want      string
 	}{
-		{`tailscale = true`, false, "✓ Tailscale: listening"},
-		{`tailscale = true`, true, "Tailscale: unavailable"},
+		{`tailscale = true`, false, false, "✓ Tailscale: listening"},
+		{`tailscale = true`, true, false, "Tailscale: unavailable"},
+		{`tailscale = true`, false, true, "✓ Tailscale loopback listener: ready\n\n" + tailscaleCliForbiddenNote + "\n"},
+		{`tailscale = true`, true, true, "Tailscale: unavailable"},
 	} {
-		t.Run(tc.want, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s down=%t forbidden=%t", tc.config, tc.tailDown, tc.forbidden), func(t *testing.T) {
+			if tc.forbidden {
+				useMacTailscale(t, fstest.MapFS{tailscaleSystemExtension: {}})
+			}
 			t.Setenv("HOME", t.TempDir())
 			dir := filepath.Join(os.Getenv("HOME"), ".config", "passlet")
 			if err := os.MkdirAll(dir, 0700); err != nil {
@@ -63,6 +70,12 @@ func TestOverviewUnverifiedSockets(t *testing.T) {
 			f := overviewFixture{socket: passlet.DefaultSocket(), dns: "mac.example.ts.net", tailUnavailable: tc.tailDown}
 			output := runOverviewFixture(t, &f)
 			if !strings.Contains(output, tc.want) {
+				t.Fatal(output)
+			}
+			if tc.forbidden && strings.Join(f.calls, ",") != "/usr/bin/id -Gn 501" {
+				t.Fatalf("invoked the Tailscale CLI it cannot use: %v", f.calls)
+			}
+			if tc.forbidden && !tc.tailDown && strings.Contains(output, "unavailable") {
 				t.Fatal(output)
 			}
 		})

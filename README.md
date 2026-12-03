@@ -133,9 +133,9 @@ After a scoped command fails, Passlet checks its token with GitHub. A 401 respon
 
 Enable `programs.passlet.service.tailscale = true;` with [Home Manager](docs/INSTALLATION.md#configure-tailscale-forwarding), or set `tailscale = true` in `~/.config/passlet/approver.toml` for Homebrew and restart the service.
 
-Passlet keeps its shared local/SSH socket and opens a paired TLS listener at `127.0.0.1:17401`. Tailscale Serve forwards TCP port `17400` to it without terminating TLS. Startup reuses matching forwarding, creates it when absent, and refuses conflicts. The GUI Tailscale app is supported, and tailnet HTTPS certificates are not required.
+Passlet keeps its shared local/SSH socket and opens a paired TLS listener at `127.0.0.1:17401`. Tailscale Serve forwards TCP port `17400` to it without terminating TLS. When Passlet can use the Tailscale CLI, startup reuses matching forwarding, creates it when absent, and refuses conflicts. For the macOS app, it waits for the VPN connection before invoking the app’s CLI, with the installed service retrying every 10 seconds. On a standard account using the standalone app, an administrator configures forwarding once. Passlet starts offline, and `passlet approver doctor` reports loopback health and marks Serve forwarding unchecked. System daemons installed by nix-darwin, Homebrew, or `tailscaled install-system-daemon` bypass this VPN check. The GUI Tailscale app is supported, and tailnet HTTPS certificates are not required.
 
-[Pair each Agent](docs/SETUP.md#pair-agents), using the command printed by `passlet approver pair`. Permit intended devices on TCP 17400 in tailnet policy. Each user on a shared machine has their own trusted key and approval label. Neither caller headers nor forwarded socket paths determine identity.
+[Pair each remote Agent](docs/SETUP.md#pair-agents) using the Mac’s Tailscale HTTPS endpoint and the code from `passlet approver pair`. Permit intended devices on TCP 17400 in tailnet policy. Each user on a shared machine has their own trusted key and approval label. Neither caller headers nor forwarded socket paths determine identity.
 
 ## Agent plugins
 

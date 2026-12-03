@@ -37,6 +37,9 @@ type overviewCommand func(context.Context, string, ...string) ([]byte, error)
 
 func overviewOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	if name == tailscaleAppPath {
+		cmd.Env = append(os.Environ(), "TAILSCALE_BE_CLI=1")
+	}
 	cmd.WaitDelay = 100 * time.Millisecond
 	return cmd.Output()
 }
@@ -60,12 +63,16 @@ func writeOverview(ctx context.Context, out io.Writer, home string, command over
 	_, _ = fmt.Fprintln(out, "\n✓ Local socket: listening")
 	var socketProblems []string
 	addresses, tailscaleProblem := overviewRemoteAddresses(ctx, settings.Tailscale, command)
+	unchecked := tailscaleProblem == tailscaleCliForbiddenNote
 	if !settings.Tailscale {
 		_, _ = fmt.Fprintln(out, "  Tailscale: disabled")
 	} else if err := health(ctx, tailscaleTarget); err != nil {
 		socketProblems = append(socketProblems, "Tailscale loopback listener is unavailable: "+tailscaleTarget)
 		_, _ = fmt.Fprintln(out, "  Tailscale: unavailable")
 		addresses = nil
+		unchecked = false
+	} else if unchecked {
+		_, _ = fmt.Fprintln(out, "✓ Tailscale loopback listener: ready")
 	} else if len(addresses) == 0 {
 		_, _ = fmt.Fprintln(out, "  Tailscale: unavailable")
 		addresses = nil
@@ -81,10 +88,8 @@ func writeOverview(ctx context.Context, out io.Writer, home string, command over
 	if tailscaleProblem != "" {
 		_, _ = fmt.Fprintln(out, "\n"+tailscaleProblem)
 	}
-	if settings.Tailscale && len(addresses) == 0 {
+	if settings.Tailscale && len(addresses) == 0 && !unchecked {
 		_, _ = fmt.Fprintln(out, "\nTailscale troubleshooting: https://github.com/ParetoSecurity/passlet/blob/main/docs/SETUP.md#tailscale")
-	}
-	if settings.Tailscale && len(addresses) == 0 {
 		return errors.New("one or more configured listeners are unavailable")
 	}
 	return nil
@@ -94,8 +99,21 @@ func overviewRemoteAddresses(ctx context.Context, enabled bool, command overview
 	if !enabled {
 		return nil, ""
 	}
-	status, err := tailscaleNode(ctx, command)
+	backend, err := localTailscaleHost.backend(ctx, command)
 	if err != nil {
+		return nil, err.Error()
+	}
+	if backend == tailscaleStandardAccount {
+		return nil, tailscaleCliForbiddenNote
+	}
+	if err := backend.checkVpn(ctx, command); err != nil {
+		return nil, err.Error()
+	}
+	status, err := backend.node(ctx, command)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Sprintf("Tailscale executable is missing: %s", backend.path)
+		}
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, "Can't find `tailscale` command. Please add it to your PATH."
 		}
@@ -104,7 +122,7 @@ func overviewRemoteAddresses(ctx context.Context, enabled bool, command overview
 		}
 		return nil, "Tailscale status could not be read or did not include a running node with a device name."
 	}
-	config, err := readTailscaleServe(ctx, command)
+	config, err := backend.readServe(ctx, command)
 	if err != nil {
 		return nil, "Tailscale Serve configuration could not be read."
 	}

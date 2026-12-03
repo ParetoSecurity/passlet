@@ -90,7 +90,7 @@ Remove any manually declared Passlet marketplace, plugin list entry, cache link,
 
 #### Configure Tailscale forwarding
 
-Install Tailscale 1.104.4 or newer and sign in on both machines. On the Approver Mac, enable Tailscale in the Home Manager module alongside the Passlet module import:
+Install Tailscale 1.106.3 or newer and sign in on both machines. On the Approver Mac, enable Tailscale in the Home Manager module alongside the Passlet module import:
 
 ```nix
 {
@@ -107,16 +107,16 @@ Install Tailscale 1.104.4 or newer and sign in on both machines. On the Approver
 
 Passlet chooses which Tailscale installation to use:
 
-- If you installed the standalone daemon with nix-darwin's `services.tailscale.enable = true`, Passlet uses that daemon.
+- If nix-darwin, Homebrew, or `tailscaled install-system-daemon` installed the Tailscale daemon as a system service, Passlet uses the daemon.
 - Otherwise, Passlet uses the Tailscale Mac app.
 
-If both are installed, the nix-darwin daemon takes priority. Stopping it does not make Passlet switch to the app.
+If both are installed, the system daemon takes priority. Stopping it does not make Passlet switch to the app.
 
-Passlet opens a mutually authenticated TLS listener on `127.0.0.1:17401` and configures raw TCP forwarding from Tailscale port `17400`. Matching forwarding is reused, conflicts stop startup, and unrelated routes are preserved.
+Passlet opens a mutually authenticated TLS listener on `127.0.0.1:17401` and configures raw TCP forwarding from Tailscale port `17400`. When the CLI is available, Passlet reuses matching forwarding and stops at conflicts. For a standard account using the standalone Mac app, an administrator configures the route once using the [Serve setup instructions](SETUP.md#tailscale).
 
-Tailscale must already be running and signed in, with permission to configure Serve. The GUI app works with this loopback backend. Tailnet HTTPS certificates are not required because Passlet authenticates its own TLS connection using paired public keys. Passlet never invokes sudo or changes tailnet policy.
+Tailscale must be connected and signed in to configure Serve or reach the Mac remotely. The GUI app works with this loopback backend. Tailnet HTTPS certificates are not required because Passlet authenticates its own TLS connection using paired public keys. Passlet never invokes sudo or changes tailnet policy.
 
-Run `passlet approver pair` on the Mac and use its printed command on the Agent. Permit intended callers on TCP 17400 in network policy. The temporary GitHub setup callback uses localhost port 17402.
+Run `passlet approver pair` on the Mac. On the remote Agent, use the HTTPS pairing command. If the Mac prints only the local command, reuse its fresh code with the Mac’s full Tailscale DNS name and port `17400`, as shown in [Pair agents](SETUP.md#pair-agents). Permit intended callers on TCP 17400 in network policy. The temporary GitHub setup callback uses localhost port 17402.
 
 To disable remote access, set `programs.passlet.service.tailscale = false;` and reactivate. The saved Serve rule remains but its backend is stopped. See [Tailscale troubleshooting](SETUP.md#tailscale) for inspecting and removing only Passlet's rule.
 
@@ -225,7 +225,7 @@ passlet doctor
 
 Use the actual absolute socket path. On a remote Mac, a typical account path starts with `/Users/alice` instead of `/home/alice`.
 
-[Tailscale HTTPS](#configure-tailscale-forwarding) is an alternative to SSH. Configure both the listener and forwarding on the Approver Mac through Home Manager, then pair the remote Agent using the command printed by `passlet approver pair`.
+[Tailscale HTTPS](#configure-tailscale-forwarding) is an alternative to SSH. Configure both the listener and forwarding on the Approver Mac through Home Manager, then [pair the remote Agent](SETUP.md#pair-agents) with the Mac’s HTTPS endpoint and a fresh pairing code.
 
 Install the [Claude Code or Codex plugin](../README.md#agent-plugins) on the remote account and start a new coding-agent session after saving the endpoint. Requests appear on your Approver Mac for approval. Keep GitHub setup and long-lived credentials on that Mac.
 

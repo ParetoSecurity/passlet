@@ -29,6 +29,8 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("TEST_TELEMETRY_DIR", telemetry)
 	os.Setenv("HOME", home)
+	// A Tailscale client installed on the machine running the tests must not decide their outcome.
+	localTailscaleHost.goos = "linux"
 	code := m.Run()
 	os.RemoveAll(home)
 	os.Exit(code)

@@ -48,7 +48,7 @@ On your Mac, run:
 passlet approver pair
 ```
 
-Use the printed command that matches the Agent's connection. For Tailscale, use the command with your Mac's address:
+For a remote Agent connecting through Tailscale, use the printed HTTPS command. A standard account using the standalone Mac app prints only the local command. In that case, copy its fresh code and run the following on the remote Agent, substituting the Mac’s full Tailscale DNS name:
 
 ```sh
 passlet pair --endpoint https://your-mac.your-tailnet.ts.net:17400 --code <code>
@@ -126,20 +126,27 @@ Unix permissions isolate Alice from Bob, but not either from remote root or othe
 
 ## Tailscale
 
-Enable `programs.passlet.service.tailscale = true;` with Home Manager, or merge `tailscale = true` into the Homebrew Approver configuration. Restart after changing configuration. Tailscale must be running and signed in, and the service must be allowed to configure Serve. Passlet never invokes sudo or changes tailnet policy.
+Enable `programs.passlet.service.tailscale = true;` with Home Manager, or merge `tailscale = true` into the Homebrew Approver configuration. Restart after changing configuration. Configuring Serve requires a running, signed-in Tailscale installation and permission to change its forwarding rules. Passlet never invokes sudo or changes tailnet policy.
 
-Passlet launches `tailscale` as an executable, so a shell alias is insufficient. When using the macOS GUI app, put an executable wrapper named `tailscale` in a directory on your PATH:
-
-```sh
-#!/bin/sh
-exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
-```
-
-Use a wrapper rather than symlinking the app executable: launching it through a symlink can prevent it from recognizing its app bundle. The login service has its own PATH, independent of your interactive shell. A successful `tailscale status` in your terminal does not establish that the Approver service can find the command.
+On macOS, startup, pairing, and diagnostics use the CLI from the selected installation. For nix-darwin, Passlet uses the system profile’s `tailscale`. For Homebrew and the upstream system daemon, it uses the CLI installed alongside the service’s `tailscaled`. All three system-service layouts use the daemon socket at `/var/run/tailscaled.socket`. For the GUI app, it runs the executable inside `/Applications/Tailscale.app` in CLI mode. Shell aliases and PATH wrappers are unnecessary.
 
 The Approver binds `127.0.0.1:17401` and configures `tailscale serve --bg --tcp=17400 tcp://127.0.0.1:17401`. [Serve forwards the encrypted TCP stream](https://tailscale.com/docs/reference/tailscale-cli/serve) without terminating TLS. Passlet authenticates both peers and encrypts tokens itself, so it works with the GUI Tailscale app without giving its sandbox access to Unix sockets. Tailnet HTTPS certificates are not needed. Agents still use `https://your-mac.your-tailnet.ts.net:17400`, with the Approver public key pinned in their pairing configuration.
 
-Startup reuses matching forwarding, creates it when absent, and refuses conflicts without changing unrelated ports. If port 17400 still has an old Passlet HTTPS proxy, verify it belongs to Passlet and remove only that route with `tailscale serve --https=17400 off` before restarting. Never reset unrelated Serve configuration. Funnel and TLS termination on this route are rejected.
+When the CLI is available, startup reuses matching forwarding, creates it when absent, and refuses conflicts without changing unrelated ports. For the macOS app, startup first checks the VPN connection with `/usr/sbin/scutil` and leaves the Tailscale CLI alone until the App Store or standalone app’s VPN is connected. A system daemon installed by nix-darwin, Homebrew, or `tailscaled install-system-daemon` bypasses this app-specific check and keeps priority when both are installed. The installed service retries every 10 seconds while waiting, so Tailscale can finish connecting after login. A foreground start exits with a waiting message, rerun it after the VPN connects. If port 17400 still has an old Passlet HTTPS proxy, verify it belongs to Passlet and remove only that route with `tailscale serve --https=17400 off` before restarting. Never reset unrelated Serve configuration. When Passlet can inspect the configuration, it rejects Funnel and TLS termination on this route.
+
+The Standalone macOS Tailscale app offers its CLI only to administrator accounts. When Passlet uses that app on a standard account, the Approver starts even while the VPN is offline. It leaves forwarding setup to an administrator, and `passlet approver doctor` reports that forwarding is unchecked. Pairing still prints the local or SSH pairing code while the VPN is offline.
+
+With the standalone app connected, an administrator can run the following in a terminal to select its CLI for this shell session:
+
+```sh
+tailscale_app() { TAILSCALE_BE_CLI=1 /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"; }
+```
+
+Configure the persistent route once:
+
+1. Run `tailscale_app serve status --json` and inspect port `17400`. Reuse an existing raw TCP forward to `127.0.0.1:17401` if it is tailnet-only. If another route, foreground handler, Funnel, or TLS termination uses that port, resolve the conflict before proceeding.
+2. If port `17400` is unused, run `tailscale_app serve --bg --tcp=17400 tcp://127.0.0.1:17401`.
+3. Run `tailscale_app serve status --json` again. Confirm that `TCP["17400"].TCPForward` is `127.0.0.1:17401`, with raw TCP, no web handler, and Funnel disabled for that port. Tailscale keeps this configuration across restarts.
 
 Permit intended devices on TCP 17400 in tailnet policy. Pairing additionally distinguishes users on a shared server. Caller IP headers and Tailscale device names do not establish identity. Approval prompts show the trusted key's configured label; audit events record that label and its key fingerprint.
 

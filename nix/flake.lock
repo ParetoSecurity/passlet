@@ -143,22 +143,6 @@
         "type": "github"
       }
     },
-    "niteo-agents": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795339534,
-        "narHash": "sha256-b5syBR0/2BdkPftiWBYGGovJ/iT+zqxWR2q/poV0urw=",
-        "owner": "teamniteo",
-        "repo": "agents",
-        "rev": "39f7efc6a6a17da8fcb55c8622836878c4bf482a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "teamniteo",
-        "repo": "agents",
-        "type": "github"
-      }
-    },
     "nix": {
       "inputs": {
         "flake-compat": [
@@ -297,7 +281,6 @@
       "inputs": {
         "devenv": "devenv",
         "home-manager": "home-manager",
-        "niteo-agents": "niteo-agents",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-unstable": "nixpkgs-unstable"
       }

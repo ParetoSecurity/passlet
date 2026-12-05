@@ -4,14 +4,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"passlet.dev/passlet/testutil/testkeys"
 	"path/filepath"
-	"strconv"
+	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"passlet.dev/passlet/internal/passlet"
@@ -138,18 +140,64 @@ func TestApproverStartupFailuresReleaseSocket(t *testing.T) {
 }
 
 func TestApproverHealthAndCancellation(t *testing.T) {
-	for _, enabled := range []bool{false, true} {
-		t.Run("Tailscale="+strconv.FormatBool(enabled), func(t *testing.T) {
+	for _, mode := range []string{"disabled", "standalone offline, no token", "daemon and standalone", "Homebrew daemon", "Homebrew legacy label"} {
+		t.Run(mode, func(t *testing.T) {
+			enabled := mode != "disabled"
+			files := fstest.MapFS{tailscaleSystemExtension: {}}
+			switch mode {
+			case "Homebrew daemon":
+				files = fstest.MapFS{"Library/LaunchDaemons/sh.brew.tailscale.plist": {}}
+			case "Homebrew legacy label":
+				files["Library/LaunchDaemons/homebrew.mxcl.tailscale.plist"] = &fstest.MapFile{}
+			case "daemon and standalone":
+				files[tailscaleDaemonPlist] = &fstest.MapFile{}
+				files["Library/Tailscale/ipnport"] = &fstest.MapFile{Mode: os.ModeSymlink, Data: []byte("49184")}
+				files["Library/Tailscale/sameuserproof-49184"] = &fstest.MapFile{Mode: 0}
+			}
+			useMacTailscale(t, files)
+			var calls []string
 			dir, helper := approverTestPaths(t)
 			socket := passlet.DefaultSocket()
 			writePairingConfig(t, dir, enabled)
-			installTailscaleFixture(t, tailscaleTarget)
+			fixtureCli := installTailscaleFixture(t, tailscaleTarget)
+			t.Setenv("PATH", t.TempDir())
+			configured := false
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			done := make(chan error, 1)
 			go func() {
 				defer close(done)
-				done <- approver(ctx, []string{"--helper", helper})
+				done <- approverWithCommand(ctx, []string{"--helper", helper}, func(ctx context.Context, name string, args ...string) ([]byte, error) {
+					calls = append(calls, strings.Join(append([]string{name}, args...), " "))
+					if name == "/usr/bin/plutil" {
+						if mode == "daemon and standalone" {
+							return []byte("/bin/sh\n"), nil
+						}
+						return []byte(filepath.Join(filepath.Dir(fixtureCli), "tailscaled") + "\n"), nil
+					}
+					if name == "/usr/bin/id" {
+						return []byte("staff"), nil
+					}
+					if name == "/usr/sbin/scutil" {
+						return []byte("* (Disconnected)"), nil
+					}
+					if len(args) > 0 && args[0] == "--socket=/var/run/tailscaled.socket" {
+						args = args[1:]
+					}
+					switch strings.Join(args, " ") {
+					case "serve status --json":
+						if !configured {
+							return []byte("{}"), nil
+						}
+					case "serve --bg --tcp=17400 " + tailscaleTarget:
+						configured = true
+						return nil, nil
+					}
+					if name == tailscaleNixDaemon.path {
+						name = fixtureCli
+					}
+					return overviewOutput(ctx, name, args...)
+				})
 			}()
 			t.Cleanup(func() {
 				cancel()
@@ -172,6 +220,11 @@ func TestApproverHealthAndCancellation(t *testing.T) {
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
+			if enabled {
+				if err := overviewHealth(ctx, tailscaleTarget); err != nil {
+					t.Fatalf("paired loopback listener: %v", err)
+				}
+			}
 			if _, err := os.Stat(filepath.Join(dir, "invoked")); !os.IsNotExist(err) {
 				t.Fatal("health invoked approval helper")
 			}
@@ -184,12 +237,67 @@ func TestApproverHealthAndCancellation(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("shutdown timed out")
 			}
+			var want []string
+			switch mode {
+			case "standalone offline, no token":
+				want = []string{"/usr/bin/id -Gn 501"}
+			case "daemon and standalone", "Homebrew daemon", "Homebrew legacy label":
+				label := "com.tailscale.tailscaled"
+				cli := tailscaleNixDaemon.path
+				if mode != "daemon and standalone" {
+					cli = fixtureCli
+					label = "sh.brew.tailscale"
+					if mode == "Homebrew legacy label" {
+						label = "homebrew.mxcl.tailscale"
+					}
+				}
+				want = append(want, "/usr/bin/plutil -extract ProgramArguments.0 raw -o - /Library/LaunchDaemons/"+label+".plist")
+				cli += " --socket=/var/run/tailscaled.socket"
+				want = append(want, cli+" status --json", cli+" serve status --json", cli+" serve --bg --tcp=17400 "+tailscaleTarget, cli+" serve status --json")
+			}
+			if !reflect.DeepEqual(calls, want) {
+				t.Fatalf("calls %v, want %v", calls, want)
+			}
 			for _, path := range []string{socket} {
 				l, err := passlet.ListenUnix(path)
 				if err != nil {
 					t.Fatalf("shutdown retained socket or lock: %v", err)
 				}
 				l.Close()
+			}
+		})
+	}
+}
+
+func TestTailscaleBackendDetectionFailures(t *testing.T) {
+	// A symlink loop simulates a filesystem error other than a missing installation.
+	for _, path := range []string{tailscaleDaemonPlist, tailscaleSystemExtension, "id"} {
+		t.Run(path, func(t *testing.T) {
+			root := t.TempDir()
+			name := filepath.Join(root, path)
+			if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(name, name); err != nil {
+				t.Fatal(err)
+			}
+			if path == "id" {
+				if err := os.MkdirAll(filepath.Join(root, tailscaleSystemExtension), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			previous := localTailscaleHost
+			localTailscaleHost = tailscaleHost{"darwin", os.DirFS(root), 501}
+			t.Cleanup(func() { localTailscaleHost = previous })
+			command := func(context.Context, string, ...string) ([]byte, error) {
+				return nil, errors.New("group lookup failed")
+			}
+			dir, helper := approverTestPaths(t)
+			writePairingConfig(t, dir, true)
+			_, problem := overviewRemoteAddresses(context.Background(), true, command)
+			err := approverWithCommand(context.Background(), []string{"--helper", helper}, command)
+			if err == nil || problem == "" || err.Error() != problem {
+				t.Fatalf("startup %v, overview %q", err, problem)
 			}
 		})
 	}

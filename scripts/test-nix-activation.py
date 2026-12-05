@@ -22,26 +22,29 @@ class ActivationTests(unittest.TestCase):
             root = Path(directory)
             app = root / "Tailscale.app/Contents/MacOS/Tailscale"
             app.parent.mkdir(parents=True)
-            daemon_plist = root / "tailscaled.plist"
             fallback = root / "tailscale"
             for binary in [app, fallback]:
                 binary.write_text('#!/bin/sh\nprintf "%s\\n" "$0" "${TAILSCALE_BE_CLI:-}" "$@"\nexit 42\n')
                 binary.chmod(0o755)
             script = wrapper.read_text().replace("/Applications/Tailscale.app/Contents/MacOS/Tailscale", str(app))
-            script = script.replace("/Library/LaunchDaemons/com.tailscale.tailscaled.plist", str(daemon_plist))
+            script = script.replace("/Library/LaunchDaemons/", str(root) + "/")
             script = re.sub(r"/nix/store/[^/]+/bin/tailscale", str(fallback), script)
-            for native, daemon in [(True, True), (True, False), (False, True), (False, False)]:
-                if not native and app.exists():
+            for native in [True, False]:
+                if not native:
                     app.unlink()
-                if daemon:
-                    daemon_plist.touch()
-                else:
-                    daemon_plist.unlink(missing_ok=True)
-                use_app = native and not daemon
-                with self.subTest(native=native, daemon=daemon):
-                    result = subprocess.run(["/bin/sh", "-c", script, "tailscale", "serve", "status", "--json"], env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 42, result.stderr)
-                    self.assertEqual(result.stdout.splitlines(), [str(app if use_app else fallback), "1" if use_app else "", "serve", "status", "--json"])
+                for label in [None, "com.tailscale.tailscaled", "homebrew.mxcl.tailscale", "sh.brew.tailscale"]:
+                    if label:
+                        (root / f"{label}.plist").touch()
+                    use_app = native and label is None
+                    with self.subTest(native=native, daemon=label):
+                        result = subprocess.run(["/bin/sh", "-c", script, "tailscale", "serve", "status", "--json"], env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 42, result.stderr)
+                        args = ["serve", "status", "--json"]
+                        if label:
+                            args.insert(0, "--socket=/var/run/tailscaled.socket")
+                        self.assertEqual(result.stdout.splitlines(), [str(app if use_app else fallback), "1" if use_app else "", *args])
+                    if label:
+                        (root / f"{label}.plist").unlink()
 
     def test_local_app_survives_missing_store_and_upgrades(self):
         fixture = json.loads(Path(sys.argv[1]).read_text())

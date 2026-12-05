@@ -44,7 +44,7 @@ func TestTailscaleCliPreservesUnrelatedRoutes(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/localapi/v0/status":
-			_, _ = w.Write([]byte(`{"Version":"1.104.4","BackendState":"Running","Self":{"DNSName":"mac.example.ts.net.","TailscaleIPs":["100.100.0.1"],"CapMap":{"https":[]}},"CurrentTailnet":{"MagicDNSSuffix":"example.ts.net"}}`))
+			_, _ = w.Write([]byte(`{"Version":"1.106.3","BackendState":"Running","Self":{"DNSName":"mac.example.ts.net.","TailscaleIPs":["100.100.0.1"],"CapMap":{"https":[]}},"CurrentTailnet":{"MagicDNSSuffix":"example.ts.net"}}`))
 		case "/localapi/v0/serve-config":
 			etag := fmt.Sprintf(`"%d"`, revision)
 			if r.Method == "GET" {
@@ -86,7 +86,7 @@ func TestTailscaleCliPreservesUnrelatedRoutes(t *testing.T) {
 		return output, nil
 	}
 	for range 2 {
-		if err := ensureTailscale(context.Background(), tailscaleTarget, command); err != nil {
+		if err := ensureTailscale(context.Background(), tailscaleTarget, tailscaleDaemon, command); err != nil {
 			t.Fatal(err)
 		}
 	}

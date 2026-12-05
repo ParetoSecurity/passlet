@@ -35,6 +35,9 @@ func (f *overviewFixture) health(ctx context.Context, endpoint string) error {
 func (f *overviewFixture) command(ctx context.Context, name string, args ...string) ([]byte, error) {
 	call := name + " " + strings.Join(args, " ")
 	f.calls = append(f.calls, call)
+	if call == "/usr/bin/id -Gn 501" {
+		return []byte("staff"), nil
+	}
 	if name != "tailscale" {
 		return nil, fmt.Errorf("unexpected command: %s", call)
 	}

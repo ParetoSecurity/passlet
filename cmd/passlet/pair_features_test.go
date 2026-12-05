@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/cucumber/godog"
 	"passlet.dev/passlet/internal/passlet"
@@ -155,5 +156,32 @@ func TestPairFeatures(t *testing.T) {
 	}}
 	if suite.Run() != 0 {
 		t.Fatal("pairing scenarios failed")
+	}
+}
+
+func TestApproverPairWhileVpnDisconnected(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	writePairingConfig(t, os.Getenv("HOME"), true)
+	useMacTailscale(t, fstest.MapFS{tailscaleSystemExtension: {}})
+	var calls []string
+	command := func(_ context.Context, name string, args ...string) ([]byte, error) {
+		call := strings.Join(append([]string{name}, args...), " ")
+		calls = append(calls, call)
+		switch call {
+		case "/usr/bin/id -Gn 501":
+			return []byte("staff admin"), nil
+		case "/usr/sbin/scutil --nc list":
+			return []byte(`* (Disconnected) fixture VPN "Tailscale" [VPN:io.tailscale.ipn.macsys]`), nil
+		default:
+			t.Fatalf("unexpected command %s", call)
+			return nil, nil
+		}
+	}
+	out, err := invokeCLICommand(t, "", func() error { return approverPair(nil, command) }, "approver", "pair")
+	if err != nil || !strings.Contains(out, "passlet pair --code ") || strings.Contains(out, "passlet pair --endpoint https://") || !strings.Contains(out, "waiting for the Tailscale VPN to connect") {
+		t.Fatalf("output %q, error %v", out, err)
+	}
+	if strings.Join(calls, ",") != "/usr/bin/id -Gn 501,/usr/sbin/scutil --nc list" {
+		t.Fatal(calls)
 	}
 }

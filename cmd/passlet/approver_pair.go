@@ -13,7 +13,7 @@ import (
 	"passlet.dev/passlet/internal/passlet"
 )
 
-func approverPair(args []string) error {
+func approverPair(args []string, command overviewCommand) error {
 	fs := flag.NewFlagSet("approver pair", flag.ContinueOnError)
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(), "Create a pairing code for one Agent. The code expires after 10 minutes. Pairing requires Touch ID and does not access stored credentials.")
@@ -34,9 +34,9 @@ func approverPair(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	addresses, problem := overviewRemoteAddresses(ctx, config.Tailscale, overviewOutput)
 	fmt.Println("For an Agent using the default socket (local or SSH-forwarded), run:")
 	fmt.Printf("  passlet pair --code %s\n\n", code)
+	addresses, problem := overviewRemoteAddresses(ctx, config.Tailscale, command)
 	if len(addresses) > 0 {
 		fmt.Println("For an Agent connecting through Tailscale, run:")
 		fmt.Printf("  passlet pair --endpoint %s --code %s\n\n", addresses[0], code)

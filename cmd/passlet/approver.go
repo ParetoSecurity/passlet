@@ -58,7 +58,7 @@ func approverCommand(ctx context.Context, args []string, showOverview func(conte
 		fmt.Print(approverHelp)
 		return nil
 	case "pair":
-		return approverPair(args[1:])
+		return approverPair(args[1:], overviewOutput)
 	case "agents":
 		return approverAgents(args[1:])
 	case "start":
@@ -80,6 +80,10 @@ func approverCommand(ctx context.Context, args []string, showOverview func(conte
 }
 
 func approver(ctx context.Context, args []string) error {
+	return approverWithCommand(ctx, args, overviewOutput)
+}
+
+func approverWithCommand(ctx context.Context, args []string, command overviewCommand) error {
 	fs := flag.NewFlagSet("approver start", flag.ContinueOnError)
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(), "Run Passlet Approver in the foreground. Stop the installed service first with `passlet approver stop`. Press Ctrl-C to exit, then restore it with `passlet approver restart`.")
@@ -121,7 +125,13 @@ func approver(ctx context.Context, args []string) error {
 			return err
 		}
 		defer func() { _ = t.Close() }()
-		if err := ensureTailscale(ctx, tailscaleTarget, overviewOutput); err != nil {
+		backend, err := localTailscaleHost.backend(ctx, command)
+		if err != nil {
+			return err
+		}
+		if backend == tailscaleStandardAccount {
+			_, _ = fmt.Fprintln(os.Stderr, tailscaleCliForbiddenNote)
+		} else if err := ensureTailscale(ctx, tailscaleTarget, backend, command); err != nil {
 			return err
 		}
 		listeners = append(listeners, t)

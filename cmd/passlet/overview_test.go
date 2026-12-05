@@ -108,7 +108,7 @@ func runOverviewFixture(t *testing.T, f *overviewFixture) string {
 		t.Fatalf("unexpected command result: %q %v", output, err)
 	}
 	for _, call := range f.calls {
-		if call != "tailscale status --json" && call != "tailscale serve status --json" {
+		if call != "/usr/bin/id -Gn 501" && call != "tailscale status --json" && call != "tailscale serve status --json" {
 			t.Fatalf("unexpected operation: %s", call)
 		}
 	}

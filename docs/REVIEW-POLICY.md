@@ -15,6 +15,10 @@ The rulesets API confirms that [Protect main](https://github.com/ParetoSecurity/
 
 Import these JSON files through Settings → Rules → Rulesets → New ruleset → Import a ruleset. They contain no repository IDs or credentials. Keep them synchronized with settings changes, including renamed CI checks. GitHub may add default fields when importing. The files describe the intended configuration, while the live ruleset links above show what GitHub currently enforces.
 
+## Actions policies
+
+GitHub blocks the `pull_request_target` event in public repositories by default. The repository policy [Allow contribution terms on pull_request_target](https://github.com/ParetoSecurity/passlet/settings/actions/rules/26340) allows that event for `.github/workflows/contribution-terms.yml` and no other workflow. Without it, the workflow fails at startup on every pull request. The workflow reads pull request metadata only and never checks out code. Keep it that way, or remove the policy.
+
 ## Main branch settings
 
 Create an active ruleset targeting `main`, with an empty bypass list. Require pull requests, one approving review, code-owner approval, dismissal of stale approvals on new commits, and resolution of conversations. Block force pushes and deletion. Require the current Linux/macOS test checks and NixOS SSH integration. Linux tests include workflow linting and secret scanning. Select GitHub Actions as the expected check source where offered.

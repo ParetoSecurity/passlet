@@ -78,7 +78,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - if: runner.os == 'Linux'
-        uses: cachix/install-nix-action@v32.0.0
+        uses: cachix/install-nix-action@v32.1.0
       - name: Prepare user cache directory
         if: runner.os == 'Linux'
         run: mkdir -p "$HOME/.cache/nix"
@@ -89,7 +89,7 @@ jobs:
           primary-key: nix-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'nix/*.nix', 'default.nix', 'shell.nix', 'devenv.nix') }}
           paths: ~/.cache/nix
       - if: runner.os == 'Linux'
-        uses: teamniteo/gha-actions/nix@v47
+        uses: teamniteo/gha-actions/nix@v49
         with:
           cache: devenv
       - if: runner.os == 'macOS'
@@ -162,7 +162,7 @@ jobs:
           go-version: '1.27.3'
       - name: Build package fixture without release credentials
         run: PASSLET_BUILD_MODE=unsigned ./scripts/build-macos.sh
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - name: Validate package-manager configuration
         run: nix-build nix/packaging-tests.nix --no-out-link
       - name: Verify installed package artifacts
@@ -178,7 +178,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - name: Prepare user cache directory
         run: mkdir -p "$HOME/.cache/nix"
       - name: Restore shared Linux Nix cache
@@ -187,7 +187,7 @@ jobs:
           primary-key: nix-v1-ubuntu-26.04-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'nix/*.nix', 'default.nix', 'shell.nix', 'devenv.nix') }}
           paths: ~/.cache/nix
           save: false
-      - uses: teamniteo/gha-actions/nix@v47
+      - uses: teamniteo/gha-actions/nix@v49
         with:
           cache: devenv
       - name: Enable KVM for the Nix build users

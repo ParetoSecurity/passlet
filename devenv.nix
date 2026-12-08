@@ -7,6 +7,7 @@
     git
     gh
     gnumake
+    nfpm
     actionlint
     shellcheck
     gitleaks

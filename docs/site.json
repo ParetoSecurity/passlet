@@ -30,10 +30,10 @@
     "source": "docs/INSTALLATION.md",
     "id": "getting-started/installation",
     "title": "Installation",
-    "description": "Install Approver on macOS and Agent on macOS or Linux using Homebrew or Nix.",
+    "description": "Install Approver on macOS and Agent on macOS or Linux using Homebrew, Nix, or deb and rpm packages.",
     "order": 3,
-    "seoTitle": "Install Approver and Agent with Homebrew or Nix",
-    "seoDescription": "Install Passlet Approver on macOS and Agent on macOS or Linux using Homebrew or Nix. Configure startup, connect your Agents, and learn to update or uninstall."
+    "seoTitle": "Install Passlet with Homebrew, Nix, deb or rpm",
+    "seoDescription": "Install Passlet Approver on macOS and Agent on macOS or Linux with Homebrew, Nix, deb or rpm. Configure startup, connect your Agents, and update or uninstall."
   },
   {
     "source": "docs/faq.md",

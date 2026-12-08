@@ -212,6 +212,24 @@ brew tap paretosecurity/passlet https://github.com/ParetoSecurity/passlet.git
 brew install paretosecurity/passlet/passlet-agent
 ```
 
+### Debian, Ubuntu and Fedora
+
+Releases after 0.13.0 include `.deb` and `.rpm` packages for amd64 and arm64. Set `version` to the [latest release](https://github.com/ParetoSecurity/passlet/releases/latest) without the leading `v`, and `arch` to `arm64` on ARM machines.
+
+```sh
+version=X.Y.Z
+arch=amd64
+
+# Debian and Ubuntu
+curl -fLO "https://github.com/ParetoSecurity/passlet/releases/download/v$version/passlet_${version}_linux_${arch}.deb"
+sudo apt install "./passlet_${version}_linux_${arch}.deb"
+
+# Fedora and RHEL
+sudo dnf install "https://github.com/ParetoSecurity/passlet/releases/download/v$version/passlet_${version}_linux_${arch}.rpm"
+```
+
+The packages install Agent to `/usr/bin/passlet` and the agent skill to `/usr/share/passlet/skills`. They do not add a package repository, so install the next release's package the same way to update.
+
 ### Connect Agent to Approver
 
 [Pair the Agent](SETUP.md#pair-agents), then follow the [SSH forwarding instructions](SETUP.md#ssh-server-configuration) to forward the shared Approver socket into the remote account. Use a separate Unix account and private socket directory for each person. The SSH connection must remain open when requesting new credentials.
@@ -244,6 +262,10 @@ To uninstall a Home Manager installation, remove `programs.passlet` settings and
 ### Homebrew updates
 
 Use `brew upgrade --cask paretosecurity/passlet/passlet` for Approver on macOS or `brew upgrade paretosecurity/passlet/passlet-agent` for Agent on Linux. Replace `upgrade` with `uninstall` to remove the corresponding package. Removing Approver stops its login service while retaining credentials and audit history.
+
+### Debian and RPM package updates
+
+Install the new release's package as [during installation](#debian-ubuntu-and-fedora). Remove Agent with `sudo apt remove passlet` or `sudo dnf remove passlet`. Pairing state in `~/.local/share/passlet` remains in place.
 
 ## Without flakes
 

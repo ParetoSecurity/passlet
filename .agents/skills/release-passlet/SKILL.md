@@ -45,9 +45,9 @@ The Release workflow has two phases. `vX.Y.Z-prepare` builds and signs the CI-ve
 - [ ] Push the unused `vX.Y.Z-prepare` tag at the reviewed full candidate SHA through the scoped grant.
 - [ ] Identify the Release workflow run for that exact tag and SHA. Link the run and verify its tag and SHA.
 - [ ] Wait for the preparation run’s protected `release` environment approval, linking the run when user action is needed. Never weaken or bypass environment protection.
-- [ ] Wait for preparation CI to finish successfully. It signs, notarizes and staples the macOS app, builds Linux archives, and generates checksums and metadata. It does not create a GitHub release.
+- [ ] Wait for preparation CI to finish successfully. It signs, notarizes and staples the macOS app, builds Linux archives and `.deb` and `.rpm` packages, and generates checksums and metadata. It does not create a GitHub release.
 - [ ] Download `passlet-release-assets` and `passlet-package-updates` from that successful run into a private task directory. Retain the run ID and candidate SHA.
-- [ ] Verify the exact three archives and `passlet_X.Y.Z_SHA256SUMS`, all checksums, the macOS signature, and its stapled ticket.
+- [ ] Verify the exact release assets (the macOS zip, the Linux tarballs, `.deb` and `.rpm` packages) and `passlet_X.Y.Z_SHA256SUMS`, all checksums, the macOS signature, and its stapled ticket.
 
 Apple's `stapler` attaches and validates notarization tickets so Gatekeeper can verify notarization offline. A Nix shell can set `DEVELOPER_DIR` to an SDK that lacks this tool, making `xcrun stapler` report it missing even when Apple Command Line Tools are installed. Check `/Library/Developer/CommandLineTools/usr/bin/stapler` before installing anything. If present, validate the downloaded bundle directly:
 
@@ -61,7 +61,7 @@ For a failed run, report the failing stage and any draft or published assets. If
 
 ## 3. Add metadata to the release PR
 
-- [ ] Inspect all five generated files: `Casks/passlet.rb`, `Formula/passlet-agent.rb`, `packaging/release.json`, `plugins/passlet-dev/plugin.json`, and `plugins/passlet-dev/.claude-plugin/plugin.json`. Verify exact archive URLs, hashes, matching versions, and the preparation run ID and SHA.
+- [ ] Inspect all five generated files: `Casks/passlet.rb`, `Formula/passlet-agent.rb`, `packaging/release.json`, `plugins/passlet-dev/plugin.json`, and `plugins/passlet-dev/.claude-plugin/plugin.json`. Verify exact archive URLs, hashes, matching versions, the preparation run ID and SHA, and that the `checksums` digest matches the prepared `passlet_X.Y.Z_SHA256SUMS`.
 - [ ] Wait for the Release metadata workflow to add the generated files and docs labels to the same PR and dispatch CI. If the PR head moved, prepare the new candidate rather than overwriting changes. For recovery, regenerate with `python3 scripts/package-release.py X.Y.Z <archives> <output> --run-id <run-id> --source-sha <candidate-sha>`, inspect and commit the result to the same PR.
 - [ ] Confirm metadata CI verifies preparation provenance, unchanged source, archive checksums and exact generated metadata. It reuses the preparation's product-test evidence, without running the platform matrix again. Any source change takes the full CI path.
 - [ ] Update the existing PR to describe the implementation and release together. Keep one final commit where practical.
@@ -80,12 +80,12 @@ Include generated `docs/` files from `passlet-package-updates` alongside the pac
 - [ ] Identify and link the exact publication workflow run.
 - [ ] Wait for the publication run’s protected `release` environment approval, linking the run when user action is needed. The publication job checks the recorded successful preparation run, exact source-tree equality apart from generated metadata and docs release-label replacements, checksums, and exact regenerated metadata before uploading anything.
 - [ ] Wait for publication CI to finish successfully, including draft creation, upload, and publication. This phase downloads the already signed artifacts and never rebuilds them. If preparation artifacts have expired, stop and prepare again with freshly reviewed metadata. If a draft or upload fails, inspect it before choosing recovery. Do not delete artifacts or blindly retry a partially uploaded release.
-- [ ] Verify the published three archives and checksum file match the approved preparation artifacts. The workflow sets the reviewed notes from `docs/releases/vX.Y.Z.md` when creating the draft, before uploading assets and publishing the immutable release. Read back the published notes and compare them with that file.
+- [ ] Verify the published release assets and checksum file match the approved preparation artifacts. The workflow sets the reviewed notes from `docs/releases/vX.Y.Z.md` when creating the draft, before uploading assets and publishing the immutable release. Read back the published notes and compare them with that file.
 
 ## 5. Verify availability
 
 - [ ] Verify the final tag and main contain the intended package metadata and both plugin manifests at the release version.
-- [ ] Build the real published package with `nix build .#packages.aarch64-darwin.default --no-link` (or the corresponding supported system). Verify `passlet --version` and that the macOS bundle retains its signature. The preparation run's `linux-archives` jobs already ran both Linux archives and the amd64 archive end to end; link them as the Linux Agent evidence. Linux has no service lifecycle to check.
+- [ ] Build the real published package with `nix build .#packages.aarch64-darwin.default --no-link` (or the corresponding supported system). Verify `passlet --version` and that the macOS bundle retains its signature. The preparation run's `linux-archives` jobs already ran both Linux archives, installed both architectures' `.deb` and `.rpm` packages, and ran the amd64 archive end to end; link them as the Linux Agent evidence. Linux has no service lifecycle to check.
 - [ ] Confirm the final `github:ParetoSecurity/passlet/vX.Y.Z` input resolves to the same release version. Consumers may pin this tag and update their lock file. Do not activate user machines unless requested.
 - [ ] Wait for the documentation website rebuild to finish successfully and verify the published release labels.
 

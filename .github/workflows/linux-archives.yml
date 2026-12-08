@@ -50,13 +50,15 @@ jobs:
     env:
       ARCH: ${{ matrix.arch }}
     steps:
-      - name: Download and verify the archive
+      - name: Download and verify the archive and packages
         working-directory: ${{ runner.temp }}
         run: |
           gh run download "$RUN_ID" --name passlet-release-assets --dir dist
-          archive="passlet_${PASSLET_VERSION}_linux_${ARCH}.tar.gz"
-          (cd dist && grep -E "  ${archive}\$" "passlet_${PASSLET_VERSION}_SHA256SUMS" | sha256sum --check --strict -)
-          tar -xzf "dist/$archive" passlet
+          cd dist
+          grep -E "  passlet_${PASSLET_VERSION}_linux_${ARCH}\.(tar\.gz|deb|rpm)\$" "passlet_${PASSLET_VERSION}_SHA256SUMS" > selected-sums
+          test "$(wc -l < selected-sums)" -eq 3
+          sha256sum --check --strict selected-sums
+          tar -xzf "passlet_${PASSLET_VERSION}_linux_${ARCH}.tar.gz" --directory .. passlet
       - name: Run the Agent
         working-directory: ${{ runner.temp }}
         run: |
@@ -66,6 +68,20 @@ jobs:
             exit 1
           fi
           grep -Fx 'error: approver_requires_the_macOS_build_of_Passlet' approver.err
+      - name: Install and remove the deb package
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get install --yes "./dist/passlet_${PASSLET_VERSION}_linux_${ARCH}.deb"
+          test "$(/usr/bin/passlet --version)" = "passlet $PASSLET_VERSION"
+          test -s /usr/share/passlet/skills/passlet/SKILL.md
+          sudo apt-get remove --yes passlet
+          test ! -e /usr/bin/passlet
+      - name: Install the rpm package on Fedora
+        working-directory: ${{ runner.temp }}
+        run: |
+          docker run --rm --volume "$PWD/dist:/dist:ro" --env PASSLET_VERSION --env ARCH fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c \
+            sh -euc 'dnf install --assumeyes "/dist/passlet_${PASSLET_VERSION}_linux_${ARCH}.rpm"
+              test "$(passlet --version)" = "passlet $PASSLET_VERSION"'
   integration:
     name: NixOS SSH integration with the amd64 archive
     runs-on: ubuntu-26.04

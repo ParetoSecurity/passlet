@@ -42,8 +42,7 @@ jobs:
         include:
           - os: ubuntu-26.04
             arch: amd64
-          # The archive is statically linked; this is the newest hosted arm64 image.
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-26.04-arm
             arch: arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10

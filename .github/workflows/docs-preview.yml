@@ -42,10 +42,10 @@ jobs:
           run_id=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' repos/teamniteo/site-passlet/actions/workflows/docs-preview.yml/dispatches -f ref=main -f "inputs[docs_ref]=$DOCS_SHA" -F return_run_details=true --jq .workflow_run_id)
           test "$run_id" != null
           while true; do
+            sleep 10
             result=$(gh api "repos/teamniteo/site-passlet/actions/runs/$run_id" --jq 'if .status == "completed" then .conclusion else "pending" end')
             if [ "$result" = success ]; then break; fi
             if [ "$result" != pending ]; then echo "Website preview failed: $result" >&2; exit 1; fi
-            sleep 10
           done
           gh run download "$run_id" --repo teamniteo/site-passlet --name preview-url --dir preview
           url=$(cat preview/preview-url.txt)

@@ -35,6 +35,9 @@ def generate(version, artifacts, output, run_id=None, source_sha=None, source=RO
             "url": f"https://github.com/ParetoSecurity/passlet/releases/download/v{version}/{name}",
             "sha256": digest,
         }
+    sums = f"passlet_{version}_SHA256SUMS"
+    with (artifacts / sums).open("rb") as stream:
+        release["checksums"] = {"name": sums, "sha256": hashlib.file_digest(stream, "sha256").hexdigest()}
     files = {"packaging/release.json": json.dumps(release, indent=2) + "\n"}
     for template, destination in [("passlet.rb", "Casks/passlet.rb"), ("passlet-agent.rb", "Formula/passlet-agent.rb")]:
         text = (source / "packaging/homebrew" / (template + ".in")).read_text()

@@ -22,8 +22,10 @@ class ReleaseTests(unittest.TestCase):
             root = Path(directory)
             for platform, extension in [("macos", "zip"), ("linux_amd64", "tar.gz"), ("linux_arm64", "tar.gz")]:
                 (root / f"passlet_1.2.3_{platform}.{extension}").write_bytes(platform.encode())
+            (root / "passlet_1.2.3_SHA256SUMS").write_bytes(b"sums")
             release.generate("1.2.3", root, root / "out")
             manifest = json.loads((root / "out/packaging/release.json").read_text())
+            self.assertEqual(manifest["checksums"], {"name": "passlet_1.2.3_SHA256SUMS", "sha256": hashlib.sha256(b"sums").hexdigest()})
             cask = (root / "out/Casks/passlet.rb").read_text()
             formula = (root / "out/Formula/passlet-agent.rb").read_text()
             for platform, artifact in manifest["artifacts"].items():

@@ -19,6 +19,7 @@ fi
 export PASSLET_BUILD_MODE=release
 ./scripts/build-macos.sh
 mkdir -p dist
+root=$PWD
 app=build/release/Passlet.app
 archive="dist/passlet_${PASSLET_VERSION}_macos.zip"
 ditto -c -k --keepParent "$app" build/release/notarization.zip
@@ -34,7 +35,13 @@ for arch in amd64 arm64; do
     cp README.md LICENSE "$stage/"
     cp docs/*.md "$stage/docs/"
     tar -czf "dist/passlet_${PASSLET_VERSION}_linux_${arch}.tar.gz" -C "$stage" passlet skills docs README.md LICENSE
+    for packager in deb rpm; do
+        (cd "$stage" && PASSLET_ARCH="$arch" nfpm package --config "$root/packaging/nfpm.yaml" --packager "$packager" --target "$root/dist/passlet_${PASSLET_VERSION}_linux_${arch}.${packager}")
+    done
 done
-(cd dist && shasum -a 256 "passlet_${PASSLET_VERSION}_macos.zip" "passlet_${PASSLET_VERSION}_linux_amd64.tar.gz" "passlet_${PASSLET_VERSION}_linux_arm64.tar.gz" > "passlet_${PASSLET_VERSION}_SHA256SUMS")
+(cd dist && shasum -a 256 "passlet_${PASSLET_VERSION}_macos.zip" \
+    "passlet_${PASSLET_VERSION}_linux_amd64.tar.gz" "passlet_${PASSLET_VERSION}_linux_amd64.deb" "passlet_${PASSLET_VERSION}_linux_amd64.rpm" \
+    "passlet_${PASSLET_VERSION}_linux_arm64.tar.gz" "passlet_${PASSLET_VERSION}_linux_arm64.deb" "passlet_${PASSLET_VERSION}_linux_arm64.rpm" \
+    > "passlet_${PASSLET_VERSION}_SHA256SUMS")
 python3 scripts/package-release.py "$PASSLET_VERSION" dist build/package-updates
 echo 'Artifacts prepared in dist/. Nothing has been published.'

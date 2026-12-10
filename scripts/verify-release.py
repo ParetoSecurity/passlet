@@ -22,6 +22,12 @@ METADATA = {
     "plugins/passlet-dev/.claude-plugin/plugin.json",
 }
 
+ASSETS = [
+    ("macos", "zip"),
+    ("linux_amd64", "tar.gz"), ("linux_amd64", "deb"), ("linux_amd64", "rpm"),
+    ("linux_arm64", "tar.gz"), ("linux_arm64", "deb"), ("linux_arm64", "rpm"),
+]
+
 
 def verify_source(version, source, root=ROOT):
     changed = subprocess.check_output(["git", "diff", "--name-only", source, "HEAD"], cwd=root, text=True)
@@ -69,12 +75,10 @@ def verify(version, artifacts, run, root=ROOT):
         raise ValueError("Artifacts must come from the successful preparation workflow for this release")
     verify_source(version, source, root)
 
-    names = [f"passlet_{version}_{platform}.{suffix}" for platform, suffix in [
-        ("macos", "zip"), ("linux_amd64", "tar.gz"), ("linux_arm64", "tar.gz"),
-    ]]
+    names = [f"passlet_{version}_{platform}.{suffix}" for platform, suffix in ASSETS]
     sums = f"passlet_{version}_SHA256SUMS"
     if {p.name for p in artifacts.iterdir()} != set(names + [sums]):
-        raise ValueError("Prepared assets must contain exactly the three archives and checksum file")
+        raise ValueError("Prepared assets must contain exactly the release archives, Linux packages and checksum file")
     expected = ""
     for name in names:
         with (artifacts / name).open("rb") as stream:

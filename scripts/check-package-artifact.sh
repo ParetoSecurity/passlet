@@ -27,6 +27,17 @@ case "$(uname -s)" in
         package=$(nix-build nix/package-artifact-test.nix --argstr archive "$archive" --no-out-link)
         cmp build/passlet "$package/bin/passlet"
         "$package/bin/passlet" --version
+        root=$PWD
+        arch=$(./scripts/go.sh env GOARCH)
+        stage=$(mktemp -d)
+        trap 'rm -rf "$stage"' EXIT
+        mkdir -p "$stage/skills/passlet" "$stage/docs"
+        cp build/passlet README.md LICENSE "$stage/"
+        cp plugins/passlet-dev/skills/passlet/SKILL.md "$stage/skills/passlet/"
+        cp docs/*.md "$stage/docs/"
+        for packager in deb rpm; do
+            (cd "$stage" && PASSLET_VERSION=0.0.0 PASSLET_ARCH="$arch" nfpm package --config "$root/packaging/nfpm.yaml" --packager "$packager" --target "$stage/passlet.$packager")
+        done
         ;;
     *) echo 'Unsupported package test platform' >&2; exit 1 ;;
 esac

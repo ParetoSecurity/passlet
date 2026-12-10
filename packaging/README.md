@@ -1,10 +1,12 @@
 # Package maintenance
 
-Homebrew and Nix/Home Manager are the supported installation paths. They own service registration, upgrades and removal. The CLI does not write LaunchAgent files. Runtime credentials, account metadata and audit history belong to the user and survive package removal.
+Homebrew and Nix/Home Manager install Approver and Agent. They own service registration, upgrades and removal. The CLI does not write LaunchAgent files. Runtime credentials, account metadata and audit history belong to the user and survive package removal.
+
+Linux Agent is also published as `.deb` and `.rpm` packages, built from the same binaries as the release archives by `packaging/nfpm.yaml`. They install the CLI, agent skill and documentation, register no service, and come without a package repository, so users update by installing the next release's package.
 
 ## Release metadata
 
-The `vX.Y.Z-prepare` workflow builds and signs the CI-verified head of an open release PR, then uploads `passlet-release-assets` and `passlet-package-updates`. The latter contains `Casks/passlet.rb`, `Formula/passlet-agent.rb`, `packaging/release.json`, `plugin.json`, and `.claude-plugin/plugin.json`, all generated from the same archives. The release JSON records the preparation run ID and source SHA, and both plugin manifests carry the release version.
+The `vX.Y.Z-prepare` workflow builds and signs the CI-verified head of an open release PR, then uploads `passlet-release-assets` and `passlet-package-updates`. The latter contains `Casks/passlet.rb`, `Formula/passlet-agent.rb`, `packaging/release.json`, `plugin.json`, and `.claude-plugin/plugin.json`, all generated from the same archives. The release JSON records the preparation run ID and source SHA, plus the digest of `passlet_X.Y.Z_SHA256SUMS`, which pins the `.deb` and `.rpm` packages, and both plugin manifests carry the release version.
 
 After successful preparation, the Release metadata workflow adds verified generated metadata and docs version labels to the same PR and dispatches metadata CI. It stops if the PR head moved. Review the changes before squash-merging. Metadata CI verifies preparation provenance, checksums and unchanged source instead of repeating product tests. Use the generator below only for local fixtures or recovery.
 

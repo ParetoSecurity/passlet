@@ -250,9 +250,9 @@ class PublicationTests(unittest.TestCase):
             "conclusion": "success",
         }
         sums = ""
-        for platform, suffix in [("macos", "zip"), ("linux_amd64", "tar.gz"), ("linux_arm64", "tar.gz")]:
+        for platform, suffix in release.ASSETS:
             name = f"passlet_1.2.3_{platform}.{suffix}"
-            data = platform.encode()
+            data = name.encode()
             (self.artifacts / name).write_bytes(data)
             sums += f"{hashlib.sha256(data).hexdigest()}  {name}\n"
         (self.artifacts / "passlet_1.2.3_SHA256SUMS").write_text(sums)
@@ -388,15 +388,28 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly"):
             self.verify()
 
+    def test_publishes_archives_and_linux_packages(self):
+        self.assertEqual(release.ASSETS, [
+            ("macos", "zip"),
+            ("linux_amd64", "tar.gz"), ("linux_amd64", "deb"), ("linux_amd64", "rpm"),
+            ("linux_arm64", "tar.gz"), ("linux_arm64", "deb"), ("linux_arm64", "rpm"),
+        ])
+
     def test_rejects_consistently_replaced_archives_and_checksums(self):
-        archive = self.artifacts / "passlet_1.2.3_linux_amd64.tar.gz"
-        old = hashlib.sha256(archive.read_bytes()).hexdigest()
-        archive.write_bytes(b"different signed build")
-        new = hashlib.sha256(archive.read_bytes()).hexdigest()
         sums = self.artifacts / "passlet_1.2.3_SHA256SUMS"
-        sums.write_text(sums.read_text().replace(old, new))
-        with self.assertRaisesRegex(ValueError, "Tagged metadata"):
-            self.verify()
+        original_sums = sums.read_text()
+        for platform, suffix in release.ASSETS:
+            with self.subTest(asset=f"{platform}.{suffix}"):
+                archive = self.artifacts / f"passlet_1.2.3_{platform}.{suffix}"
+                original = archive.read_bytes()
+                archive.write_bytes(b"different signed build")
+                sums.write_text(original_sums.replace(hashlib.sha256(original).hexdigest(), hashlib.sha256(b"different signed build").hexdigest()))
+                try:
+                    with self.assertRaisesRegex(ValueError, "Tagged metadata"):
+                        self.verify()
+                finally:
+                    archive.write_bytes(original)
+                    sums.write_text(original_sums)
 
 
 if __name__ == "__main__":

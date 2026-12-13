@@ -1,12 +1,12 @@
 # GitHub review and release protections
 
-Use GitHub's built-in PR reviews, required CI checks, tag rules, and environment approvals. There is no custom maintainer status check or author-dependent approval count.
+Use GitHub's built-in PR reviews, required CI checks, tag rules, and release environment tag restrictions. There is no custom maintainer status check or author-dependent approval count.
 
-## Verified settings, 2026-10-31
+## Verified settings
 
-The `release` environment requires approval from one of `zupo`, `dz0ny`, or `am-on`. It prevents self-review and disables administrator bypass. Deployment is limited to tags matching `v*`. The user confirmed signing/notarization credentials are environment secrets. Check that no duplicate repository or accessible organization secrets expose those credentials outside this gate.
+As verified on 2026-12-13, the `release` environment accepts only tags matching `v*`, has no required deployment reviewers, and disables administrator bypass. Signing and publication start automatically after the workflow verifies the corresponding tag. The user confirmed signing/notarization credentials are environment secrets. Check that no duplicate repository or accessible organization secrets expose those credentials outside this gate.
 
-The rulesets API confirms that [Protect main](https://github.com/ParetoSecurity/passlet/rules/26273079) and [Protect release tags](https://github.com/ParetoSecurity/passlet/rules/26273084) are active, with empty bypass lists. Their configured reviews and tag restrictions match the import files below. The main rule must require `Test (ubuntu-26.04)` and `Test (macos-26)` from GitHub Actions to match the current CI jobs. Editing the JSON in this repository does not update GitHub settings. Classic branch protection cannot be inspected with the scoped Passlet grant. This document does not apply settings automatically.
+The 2026-10-31 rulesets check confirmed that [Protect main](https://github.com/ParetoSecurity/passlet/rules/26273079) and [Protect release tags](https://github.com/ParetoSecurity/passlet/rules/26273084) are active, with empty bypass lists. Their configured reviews and tag restrictions match the import files below. The main rule must require `Test (ubuntu-26.04)` and `Test (macos-26)` from GitHub Actions to match the current CI jobs. Editing the JSON in this repository does not update GitHub settings. Classic branch protection cannot be inspected with the scoped Passlet grant. This document does not apply settings automatically.
 
 ## Importable rulesets
 
@@ -29,16 +29,14 @@ Do not require the removed `Maintainer quorum` status. Remove that context from 
 
 ## Signing and release tags
 
-Keep all signing/notarization credentials only in the protected `release` environment. Required reviewers are `zupo`, `dz0ny`, and `am-on`; one must approve. Enable Prevent self-review and disable Allow administrators to bypass configured protection rules. This gate checks the release initiator, not the PR author, and is separate from PR approval.
+Keep signing and notarization credentials in the `release` environment. Configure its deployment policy for `v*` tags and leave its required reviewers list empty. Code-owner review remains required to merge the release PR.
 
 Create an active `v*` tag ruleset restricting updates and deletion, with no bypass actors. If tag creation also needs restricting, use a separate creation-only ruleset with the intended release team allowed to create tags, so that permission does not also permit moving or deleting them.
 
-The release workflow verifies that the tag resolves to a main ancestor, builds that exact commit SHA, and checks again before uploading that the tag has not moved. It does not count reviews itself. The environment gate is enforced by GitHub before the signing job starts. Ordinary PR CI has no signing credentials and does not sign or notarize releases.
+The preparation tag must point to the current head of an open release PR with passing CI. The final tag must point to a commit on main. Before uploading the prepared artifacts, the publication job verifies their checksums and metadata and confirms that the final tag still points to the verified commit.
 
 ## Limits and validation
 
-A single code-owner approval is not two approvals. Listing three environment reviewers also requires only one of them. The PR author and release initiator are different identities for these rules, so the result is not an exact two-of-three approval policy across every operation.
+Repository administrators and organization owners with sufficient permissions can change these settings, workflows, and secret access.
 
-Disabling administrator bypass prevents bypassing an approval on an individual run; it does not stop sufficiently privileged administrators or organization owners from editing these settings, workflows, or secret access. Organization-managed rules can restrict repository administrators, but organization owners retain control. Do not describe these settings as protection against every administrator-account compromise.
-
-Verify with a disposable PR that direct pushes are blocked, code-owner approval and CI are required, and a new commit dismisses old approval. Before releasing, verify the reviewer list, self-review setting, bypass setting, tag restrictions, and secret placement in GitHub. Confirm the release initiator cannot approve their own signing job. No signing or publication should be performed merely to test these settings without release authorization.
+Verify with a disposable PR that direct pushes are blocked, code-owner approval and CI are required, and a new commit dismisses old approval. Before releasing, verify the environment’s tag restrictions, administrator bypass setting, and signing secret placement in GitHub. No signing or publication should be performed merely to test these settings without release authorization.

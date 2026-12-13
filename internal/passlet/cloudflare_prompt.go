@@ -7,9 +7,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
+
+var cloudflareZoneName = regexp.MustCompile(`^[A-Za-z0-9.-]+$`)
 
 func (r Request) cloudflarePrompt(c Caller) string {
 	catalog := loadCloudflareCatalog()
@@ -27,7 +30,11 @@ func (r Request) cloudflarePrompt(c Caller) string {
 	} else {
 		lines = append(lines, "Zones:")
 		for _, zone := range r.Zones {
-			lines = append(lines, "• "+cloudflareResourceLabel(zone, catalog.Zones))
+			name := catalog.Zones[zone]
+			if !cloudflareID.MatchString(zone) || !cloudflareZoneName.MatchString(name) {
+				name = zone
+			}
+			lines = append(lines, "• "+name)
 		}
 	}
 	lines = append(lines, "", "Permissions:")

@@ -58,7 +58,7 @@ Feature: Show command help
           --repos string
                 comma-separated owner/repository list
           --zones string
-                comma-separated Cloudflare zone IDs (exclusive with --account)
+                comma-separated Cloudflare zone domains or IDs (exclusive with --account)
         """
 
     Scenario: Show request help
@@ -92,7 +92,7 @@ Feature: Show command help
           --stdout
                 write grant JSON to stdout
           --zones string
-                comma-separated Cloudflare zone IDs (exclusive with --account)
+                comma-separated Cloudflare zone domains or IDs (exclusive with --account)
         """
 
   Rule: Approver commands

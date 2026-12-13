@@ -240,7 +240,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		event.GrantedRepositories = grant.Repositories
 		if requested.Provider == "cloudflare" {
 			event.CloudflareTokenID = grant.CloudflareTokenID
-			event.GrantedZones = grant.Zones
+			event.GrantedZones = grant.ResolvedZoneIDs()
 		} else {
 			event.GitHubUser = grant.User
 		}

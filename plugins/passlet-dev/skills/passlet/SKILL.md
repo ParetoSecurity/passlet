@@ -75,18 +75,8 @@ Use the configured endpoint. Local agents default to the private Unix socket; re
 
 ## Cloudflare access
 
-Infer the zone and permission from the task. For “add a foo subdomain to niteo.co”, request `dns:write` for `niteo.co`. On the Approver Mac, resolve the domain from the catalog created by Cloudflare setup. Read only the matching ID:
+Pass the requested domain directly to `--zones`, including from remote agents. For example, use `passlet exec --provider cloudflare --zones niteo.co --permissions dns:read -- COMMAND` for a DNS inventory. The Approver resolves the domain after approval and refreshes its catalog once on a miss. If the domain is ambiguous, ask which zone ID to use. For a single zone, the child receives the resolved ID in `CLOUDFLARE_ZONE_ID`. Ask for the DNS record type and destination if a write request leaves those unspecified.
 
-```sh
-zone_id=$(jq -er --arg domain niteo.co '
-  [.zones | to_entries[] | select((.value | ascii_downcase) == ($domain | ascii_downcase))]
-  | if length == 1 then .[0].key else error("expected one matching Cloudflare zone") end
-' "$HOME/.local/share/passlet/cloudflare-resources.json") &&
-  passlet request --provider cloudflare --zones "$zone_id" --permissions dns:write
-```
-
-Use the domain from the request in place of `niteo.co`. If the catalog is missing or stale, have the user run `passlet approver cloudflare setup` on the Mac. An ambiguous match needs account clarification. Ask for the DNS record type and destination if the task leaves those unspecified.
-
-Use `passlet exec --provider cloudflare --zones ZONE_ID --permissions dns:read -- COMMAND` for zone operations. Use `--account ACCOUNT_ID` for account permissions. Specify up to three zone IDs and four permissions. Passlet reuses a grant only for the same resources and permission levels with at least one minute remaining. The child receives `CLOUDFLARE_API_TOKEN` and, for account grants, `CLOUDFLARE_ACCOUNT_ID`.
+Use `--account ACCOUNT_ID` for account permissions. Specify up to three zones and four permissions. Passlet reuses a grant only for the same resources and permission levels with at least one minute remaining. The child receives `CLOUDFLARE_API_TOKEN` and, for account grants, `CLOUDFLARE_ACCOUNT_ID`.
 
 Configure the parent credential on the Mac with `passlet approver cloudflare setup`. For requested diagnostics, use `passlet doctor --provider cloudflare`. Both require native approval.

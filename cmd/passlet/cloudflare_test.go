@@ -169,6 +169,10 @@ func TestCloudflareExec(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	t.Setenv("CLOUDFLARE_ZONE_ID", "ambient")
+	if err := execCloudflare(context.Background(), passlet.Grant{ZoneIDs: []string{"resolved"}}, []string{"sh", "-c", `test "$CLOUDFLARE_ZONE_ID" = resolved`}); err != nil {
+		t.Fatal(err)
+	}
 	if err := execCloudflare(context.Background(), passlet.Grant{}, []string{"sh", "-c", "exit 1"}); err == nil {
 		t.Fatal("lost exit failure")
 	}

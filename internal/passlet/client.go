@@ -147,7 +147,7 @@ func requestGrant(ctx context.Context, endpoint string, r Request, client *http.
 		}
 		if json.Unmarshal(payload, &problem) == nil {
 			switch problem.Error {
-			case "cloudflare_token_revocation_failed", "cloudflare_http_401", "cloudflare_http_403", "unknown_or_ambiguous_cloudflare_permission", "provider_unavailable":
+			case "cloudflare_zone_not_found", "ambiguous_cloudflare_zone_use_zone_id", "duplicate_cloudflare_zone", "cloudflare_token_revocation_failed", "cloudflare_http_401", "cloudflare_http_403", "unknown_or_ambiguous_cloudflare_permission", "provider_unavailable":
 				return Grant{}, errors.New(problem.Error)
 			case "github_http_403":
 				return Grant{}, errors.New("github_access_denied_check_App_permissions_installation_approval_and_org_policy")

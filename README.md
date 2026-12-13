@@ -20,7 +20,7 @@ Passlet delivers a short-lived token the agent can use with Git and `gh`, even a
 
 | Feature | What it does |
 | --- | --- |
-| Scoped Cloudflare access | Review account and zone names with exact IDs, then approve permissions for one-hour API tokens. |
+| Scoped Cloudflare access | Review the requested account or zone domains, then approve permissions for one-hour API tokens. |
 | Scoped GitHub access | Approve the repositories and permissions needed for each task. |
 | Native approval | Review each request on your Mac and approve with Touch ID. |
 | Protected credentials | Keep parent tokens, refresh tokens, and client secrets in your Mac's Keychain. Only the scoped token reaches the agent. |
@@ -134,15 +134,15 @@ After a scoped GitHub command fails, Passlet checks its token with GitHub. A 401
 
 Run `passlet approver cloudflare setup` on your Mac. Create a user-owned token with Cloudflare's Create additional tokens template, then paste it into the hidden terminal prompt. Passlet verifies its token-creation permission and stores it separately from GitHub credentials in protected Keychain. Setup has the broadest authority available to your Cloudflare user, with no Passlet resource allowlist. Only the exact resources and permissions approved through Touch ID reach agents.
 
-Request either up to three explicit zone IDs or one account ID. Each grant lasts at most one hour. Scoped commands reuse it for the same resources and permission levels while at least one minute remains:
+Request either up to three zone domains or IDs or one account ID. Each grant lasts at most one hour. Scoped commands reuse it for the same resources and permission levels while at least one minute remains:
 
 ```sh
 passlet exec --provider cloudflare \
-  --zones 0123456789abcdef0123456789abcdef \
-  --permissions dns:read -- sh -c 'printf "Authorization: Bearer %s\n" "$CLOUDFLARE_API_TOKEN" | curl --fail --silent --show-error --header @- https://api.cloudflare.com/client/v4/zones/0123456789abcdef0123456789abcdef/dns_records'
+  --zones example.com \
+  --permissions dns:read -- sh -c 'printf "Authorization: Bearer %s\n" "$CLOUDFLARE_API_TOKEN" | curl --fail --silent --show-error --header @- "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/dns_records"'
 ```
 
-`exec` sets `CLOUDFLARE_API_TOKEN` and, for account grants, `CLOUDFLARE_ACCOUNT_ID`. It clears ambient Cloudflare API keys, tokens, email addresses, and account overrides. Use `--account ACCOUNT_ID --permissions workers_scripts:write` for Workers access. Account permissions apply to the named account, not an individual Worker. See [Cloudflare setup and permissions](docs/SETUP.md#cloudflare).
+For a single zone, `exec` supplies the resolved ID in `CLOUDFLARE_ZONE_ID`. It sets `CLOUDFLARE_API_TOKEN` and, for account grants, `CLOUDFLARE_ACCOUNT_ID`. It clears ambient Cloudflare API keys, tokens, email addresses, and account overrides. Use `--account ACCOUNT_ID --permissions workers_scripts:write` for Workers access. Account permissions apply to the named account, not an individual Worker. See [Cloudflare setup and permissions](docs/SETUP.md#cloudflare).
 
 ## Tailscale, explicitly opt-in
 

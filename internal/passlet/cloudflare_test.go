@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -405,13 +406,21 @@ func TestCloudflareServerAndClient(t *testing.T) {
 				r.URL.Host = strings.TrimPrefix(httpServer.URL, "http://")
 				return http.DefaultTransport.RoundTrip(r)
 			})
-			grant, err := requestGrant(context.Background(), "https://fixture", cfRequest(), client)
+			t.Setenv("HOME", t.TempDir())
+			request := cfRequest()
+			request.Zones = []string{"Example.COM"}
+			if err := writePairingKey(cloudflareCatalogPath(), []byte(`{"zones":{"`+cfZone+`":"example.com"}}`), true); err != nil {
+				t.Fatal(err)
+			}
+			grant, err := requestGrant(context.Background(), "https://fixture", request, client)
 			if mode == "success" {
 				if err != nil || grant.Token != "child-secret" || !cfApproval.session.closed {
 					t.Fatal(err)
 				}
 				event := audit.events[len(audit.events)-1]
-				if event.CloudflareTokenID != cfChild || event.GitHubUser != "" || len(event.GrantedZones) != 1 {
+				if len(cfApproval.prompts) != 1 || !strings.Contains(cfApproval.prompts[0], "Zones:\n• example.com\n") ||
+					event.CloudflareTokenID != cfChild || event.GitHubUser != "" || !slices.Equal(event.GrantedZones, []string{cfZone}) ||
+					!grantCovers(grant, request) || !slices.Equal(grant.ZoneIDs, []string{cfZone}) {
 					t.Fatal("incorrect audit")
 				}
 			} else if err == nil {

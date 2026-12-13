@@ -53,7 +53,7 @@ the existing prototype identity. The icon source is `assets/passlet.png`;
 
 Before pushing the preparation tag, update documentation and confirm the candidate's documentation preview build and link checks pass. Finalize documentation before signing, since publication only permits generated release-label replacements afterward. Website design and SEO audits are outside the release gate. Production PageSpeed audits run monthly through [the ops domain-health audit](https://github.com/teamniteo/ops/tree/main/.agents/skills-local/domain-health).
 
-Open the release PR in this repository against main. Include concise, user-facing notes in `docs/releases/vX.Y.Z.md`, describing changes since the previous published release and linking to the full changelog. Both workflow phases require this nonempty file. Finalize the notes before preparation, because source verification rejects later changes to them. After its CI passes, push an unused preparation tag such as `v0.4.2-prepare` at its exact reviewed head commit. Preparation verifies the PR is still open, the tag points to its current head, and its latest PR CI run passed. Fork PRs are rejected. Review that commit, including workflow and build-script changes, before approving signing. Both preparation and final publication require approval under the existing `release` environment, restricted to `v*` tags. No signing credentials are available to PR workflows.
+Open the release PR in this repository against main. Include concise, user-facing notes in `docs/releases/vX.Y.Z.md`, describing changes since the previous published release and linking to the full changelog. Both workflow phases require this nonempty file. Finalize the notes before preparation, because source verification rejects later changes to them. After its CI passes, push an unused preparation tag such as `v0.4.2-prepare` at its exact reviewed head commit. Preparation verifies the PR is still open, the tag points to its current head, and its latest PR CI run passed. Fork PRs are rejected. Review workflow and build-script changes before pushing the preparation tag. Signing and publication run automatically after their respective tag checks pass. The `release` environment accepts only `v*` tags and has no required deployment reviewers. No signing credentials are available to PR workflows.
 
 Preparation reuses the exact candidate’s passing product CI, builds Apple Silicon macOS binaries, verifies Developer ID signing, notarizes, staples, assesses Gatekeeper, and builds Linux archives, `.deb` and `.rpm` packages, and SHA-256 sums. It saves `passlet-release-assets` and `passlet-package-updates` as workflow artifacts. It does not create a GitHub release or the final version tag.
 
@@ -78,9 +78,7 @@ Keep the CLI and helper together inside the signed bundle.
 entitlement and provisioning profile only there. The bundle contains the CLI and approval helper only.
 The build signs the CLI before the outer helper bundle.
 
-Preparation and publication have separate tag triggers and environment approvals; publication reuses the verified signed artifacts. Keep
-GitHub parent credentials, refresh tokens, and app client secrets out of all CI
-secrets, artifacts, logs, and screenshots.
+Preparation and publication use separate tags. Publication reuses the verified signed artifacts. Keep GitHub parent credentials, refresh tokens, and app client secrets out of all CI secrets, artifacts, logs, and screenshots.
 
 ## Release validation
 
@@ -113,7 +111,7 @@ skills are not modified by editing the release source.
 
 ## v0.2 controls
 
-See [REVIEW-POLICY.md](REVIEW-POLICY.md) for built-in PR/release approval settings, protected paths, and remaining administrator limitations. A matching CODEOWNERS list or roadmap statement is not enforcement. PR CI receives no signing credentials or cache-write secret. Release signing remains behind its protected environment. The historical v0.1 results above do not establish v0.2 validation.
+See [REVIEW-POLICY.md](REVIEW-POLICY.md) for PR reviews and release tag restrictions, protected paths, and remaining administrator limitations. A matching CODEOWNERS list or roadmap statement is not enforcement. PR CI receives no signing credentials or cache-write secret. Release signing remains behind its protected environment. The historical v0.1 results above do not establish v0.2 validation.
 
 ## Documentation release labels
 

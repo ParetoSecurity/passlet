@@ -37,14 +37,13 @@ Pass all authenticated `gh` and Git operations through `passlet exec --grant <gr
 - [ ] Verify production signing prerequisites in `docs/RELEASING.md`.
 - [ ] Wait for the latest PR CI run for the final candidate SHA to finish successfully. Verify that SHA is still the release PR head before preparing signed artifacts.
 
-The Release workflow has two phases. `vX.Y.Z-prepare` builds and signs the CI-verified head of an open same-repository release PR without publishing. After its generated package metadata is added to that same PR, reviewed, and squash-merged, `vX.Y.Z` publishes those exact prepared artifacts. Preparation checks the exact PR head and passing PR CI; the final tag must be on main. Both phases retain the protected `release` environment. Review the exact preparation commit before approving signing, especially changes to workflows and build scripts. Never move tags, rebuild approved artifacts during publication, or publish an empty release.
+The Release workflow has two phases. `vX.Y.Z-prepare` builds and signs the CI-verified head of an open same-repository release PR without publishing. After its generated package metadata is added to that same PR, reviewed, and squash-merged, `vX.Y.Z` publishes those exact prepared artifacts. Preparation checks the exact PR head and passing PR CI; the final tag must be on main. Both phases use the `release` environment, restricted to `v*` tags with no required deployment reviewers. Review the exact preparation commit before pushing the preparation tag, especially changes to workflows and build scripts. Never move tags, rebuild approved artifacts during publication, or publish an empty release.
 
 ## 2. Prepare signed artifacts
 
 - [ ] Confirm authorization to prepare the exact candidate SHA. Show the version, SHA, release PR, and passing CI before requesting any missing authorization.
 - [ ] Push the unused `vX.Y.Z-prepare` tag at the reviewed full candidate SHA through the scoped grant.
-- [ ] Identify the Release workflow run for that exact tag and SHA. Link the run and verify its tag and SHA.
-- [ ] Wait for the preparation run’s protected `release` environment approval, linking the run when user action is needed. Never weaken or bypass environment protection.
+- [ ] Identify the Release workflow run for that exact tag and SHA. Link the run and verify its tag and SHA. Never weaken or bypass environment protection.
 - [ ] Wait for preparation CI to finish successfully. It signs, notarizes and staples the macOS app, builds Linux archives and `.deb` and `.rpm` packages, and generates checksums and metadata. It does not create a GitHub release.
 - [ ] Download `passlet-release-assets` and `passlet-package-updates` from that successful run into a private task directory. Retain the run ID and candidate SHA.
 - [ ] Verify the exact release assets (the macOS zip, the Linux tarballs, `.deb` and `.rpm` packages) and `passlet_X.Y.Z_SHA256SUMS`, all checksums, the macOS signature, and its stapled ticket.
@@ -78,7 +77,7 @@ Include generated `docs/` files from `passlet-package-updates` alongside the pac
 
 - [ ] With publication authorized and the reviewed release PR squash-merged, push the unused `vX.Y.Z` tag at that merged commit on main. Do not create the release manually or reuse the preparation tag as the final tag.
 - [ ] Identify and link the exact publication workflow run.
-- [ ] Wait for the publication run’s protected `release` environment approval, linking the run when user action is needed. The publication job checks the recorded successful preparation run, exact source-tree equality apart from generated metadata and docs release-label replacements, checksums, and exact regenerated metadata before uploading anything.
+- [ ] Confirm the publication job verifies the successful preparation run, source tree, checksums, and regenerated metadata before uploading the artifacts.
 - [ ] Wait for publication CI to finish successfully, including draft creation, upload, and publication. This phase downloads the already signed artifacts and never rebuilds them. If preparation artifacts have expired, stop and prepare again with freshly reviewed metadata. If a draft or upload fails, inspect it before choosing recovery. Do not delete artifacts or blindly retry a partially uploaded release.
 - [ ] Verify the published release assets and checksum file match the approved preparation artifacts. The workflow sets the reviewed notes from `docs/releases/vX.Y.Z.md` when creating the draft, before uploading assets and publishing the immutable release. Read back the published notes and compare them with that file.
 
@@ -93,4 +92,4 @@ Include generated `docs/` files from `passlet-package-updates` alongside the pac
 
 - [ ] Report preparation and final SHAs, release URL, workflow results, release PR state, checks performed, and any remaining blockers. Do not call the release complete before its package/plugin metadata and installation have been verified.
 
-If work stops awaiting environment approval or metadata review, preserve those exact next steps.
+If work stops awaiting release PR review, link the PR and identify what needs review.

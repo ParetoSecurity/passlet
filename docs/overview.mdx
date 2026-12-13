@@ -8,6 +8,12 @@ Passlet gives coding agents short-lived, scoped GitHub and Cloudflare access aft
 
 Approve access to one Cloudflare account or up to three zones. An agent can reuse the same resources and permissions offline for up to one hour. Follow the [Cloudflare setup guide](SETUP.md#cloudflare).
 
+### Request a zone by domain
+
+<AddedIn version="unreleased" />
+
+Use `--zones example.com` from any paired agent. Touch ID shows the domain and requested permissions. If the domain is new to the Mac, Passlet refreshes its catalog under the same approval. For a single zone, the command receives its ID in `CLOUDFLARE_ZONE_ID`.
+
 ## Install Agent
 
 Approver requires macOS. Agent supports macOS and Linux. Follow the [installation guide](INSTALLATION.md) to configure Approver and set up GitHub first.

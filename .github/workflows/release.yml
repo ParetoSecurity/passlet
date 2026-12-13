@@ -76,7 +76,7 @@ jobs:
         run: |
           bash_path=$(nix-build ./nix --attr bash --no-out-link)
           echo "$bash_path/bin" >> "$GITHUB_PATH"
-      - uses: teamniteo/gha-actions/nix@v49
+      - uses: teamniteo/gha-actions/nix@v50
         with:
           cache: devenv
       - name: Import Developer ID certificate and profile

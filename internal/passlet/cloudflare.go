@@ -131,6 +131,16 @@ func (c *Cloudflare) Mint(ctx context.Context, credentials Credentials, r Reques
 	if r.Provider != "cloudflare" || credentials.Provider != "cloudflare" || credentials.Validate() != nil {
 		return Grant{}, errors.New("invalid_cloudflare_credentials")
 	}
+	zoneIDs, err := resolveZoneIDs(r.Zones, loadCloudflareCatalog().Zones)
+	if errors.Is(err, errZoneNotFound) {
+		if err := c.RefreshResources(ctx, credentials); err != nil {
+			return Grant{}, err
+		}
+		zoneIDs, err = resolveZoneIDs(r.Zones, loadCloudflareCatalog().Zones)
+	}
+	if err != nil {
+		return Grant{}, err
+	}
 	var groups []cloudflareGroup
 	if err := c.call(ctx, credentials.AccessToken, "GET", "/user/tokens/permission_groups", nil, &groups); err != nil {
 		return Grant{}, err
@@ -141,7 +151,7 @@ func (c *Cloudflare) Mint(ctx context.Context, credentials Credentials, r Reques
 		resources[scope+"."+r.Account] = "*"
 	} else {
 		scope += ".zone"
-		for _, zone := range r.Zones {
+		for _, zone := range zoneIDs {
 			resources[scope+"."+zone] = "*"
 		}
 	}
@@ -183,7 +193,10 @@ func (c *Cloudflare) Mint(ctx context.Context, credentials Credentials, r Reques
 		}
 		return Grant{}, errors.New("unexpected_cloudflare_token_scope_or_expiry")
 	}
-	return Grant{Provider: "cloudflare", Token: issued.Value, ExpiresAt: issued.ExpiresAt, Account: r.Account, Zones: r.Zones, Permissions: r.Permissions, CloudflareTokenID: issued.ID}, nil
+	if slices.Equal(zoneIDs, r.Zones) {
+		zoneIDs = nil
+	}
+	return Grant{Provider: "cloudflare", Token: issued.Value, ExpiresAt: issued.ExpiresAt, Account: r.Account, Zones: r.Zones, ZoneIDs: zoneIDs, Permissions: r.Permissions, CloudflareTokenID: issued.ID}, nil
 }
 
 func sameCloudflarePolicies(actual, expected []cloudflarePolicy) bool {

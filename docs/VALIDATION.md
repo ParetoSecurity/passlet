@@ -139,7 +139,7 @@ For a live test, build the development app with an explicit provisioning profile
 2. Check that setup caches account and zone names, that discovery tokens have been removed in Cloudflare, and that the parent credential is absent from terminal output and local files.
 3. Repeat setup. Approve verification and resource discovery, confirm no new parent-token prompt appears, and check local pairing.
 4. Run an isolated Approver service using the new CLI/helper, then run local and remotely forwarded `doctor --provider cloudflare`. Confirm Touch ID denial prevents access and successful diagnostics issue no tokens.
-5. Request `zone:read` for one disposable zone. Confirm the native prompt shows its exact ID, cached name, permission, and one-hour expiry. Check the token can read that zone and cannot access a different zone. Inspect its exact policy in Cloudflare.
+5. Request `zone:read` for one disposable zone. Confirm the native prompt lists only the domain under Zones and shows the permission and one-hour expiry. Check the token can read that zone and cannot access a different zone. Inspect its exact policy in Cloudflare.
 6. Disconnect the Approver and reuse the saved grant with `passlet exec`. Confirm only the child token reaches the subprocess and the read still succeeds until expiry.
 7. Reset Cloudflare, deny once and confirm credentials remain, then approve removal. Repeat reset and confirm no prompt. Verify GitHub credentials still work.
 

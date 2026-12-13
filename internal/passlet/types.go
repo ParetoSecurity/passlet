@@ -33,6 +33,7 @@ type Caller struct {
 	Tags      []string `json:"tags,omitempty"`
 }
 type Grant struct {
+	ZoneIDs           []string          `json:"zone_ids,omitempty"`
 	CloudflareTokenID string            `json:"cloudflare_token_id,omitempty"`
 	Provider          string            `json:"provider,omitempty"`
 	Zones             []string          `json:"zones,omitempty"`
@@ -44,6 +45,13 @@ type Grant struct {
 	Repositories      []string          `json:"repositories"`
 	Permissions       map[string]string `json:"permissions"`
 	User              string            `json:"user"`
+}
+
+func (g Grant) ResolvedZoneIDs() []string {
+	if len(g.ZoneIDs) > 0 {
+		return g.ZoneIDs
+	}
+	return g.Zones
 }
 
 var component = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
@@ -137,6 +145,7 @@ func (c Caller) displayName() string {
 }
 
 var cloudflareID = regexp.MustCompile(`^[a-f0-9]{32}$`)
+var cloudflareDomain = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 var cloudflarePermission = regexp.MustCompile(`^[a-z][a-z0-9_]{0,79}$`)
 
 func (r *Request) validateCloudflare() error {
@@ -147,8 +156,10 @@ func (r *Request) validateCloudflare() error {
 		return errors.New("invalid_cloudflare_account")
 	}
 	seen := map[string]bool{}
-	for _, zone := range r.Zones {
-		if !cloudflareID.MatchString(zone) || seen[zone] {
+	for i, zone := range r.Zones {
+		zone = strings.ToLower(zone)
+		r.Zones[i] = zone
+		if (!cloudflareID.MatchString(zone) && (len(zone) > 253 || !cloudflareDomain.MatchString(zone))) || seen[zone] {
 			return errors.New("invalid_cloudflare_zone")
 		}
 		seen[zone] = true

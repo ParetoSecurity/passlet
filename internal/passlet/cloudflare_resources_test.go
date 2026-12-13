@@ -15,7 +15,7 @@ import (
 )
 
 func TestCloudflareResourceDiscovery(t *testing.T) {
-	for _, mode := range []string{"success", "groups failure", "missing permission", "ambiguous permission", "create failure", "invalid token", "bad policy", "parent id", "expired", "list failure", "invalid resource", "empty name", "duplicate", "revoke failure", "cancelled", "zones failure", "write failure"} {
+	for _, mode := range []string{"success", "domain grant", "missing domain", "ambiguous domain", "refresh failed", "groups failure", "missing permission", "ambiguous permission", "create failure", "invalid token", "bad policy", "parent id", "expired", "list failure", "invalid resource", "empty name", "duplicate", "revoke failure", "cancelled", "zones failure", "write failure"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
 			ctx, cancel := context.WithCancel(context.Background())
@@ -27,7 +27,7 @@ func TestCloudflareResourceDiscovery(t *testing.T) {
 				}
 				switch {
 				case r.URL.Path == "/user/tokens/permission_groups":
-					if mode == "groups failure" {
+					if mode == "groups failure" || mode == "refresh failed" {
 						w.WriteHeader(403)
 						return
 					}
@@ -54,6 +54,14 @@ func TestCloudflareResourceDiscovery(t *testing.T) {
 					}
 					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 						t.Error(err)
+					}
+					if body.Name == "Passlet" {
+						want := []cloudflarePolicy{{Effect: "allow", Resources: map[string]string{"com.cloudflare.api.account.zone." + cfZone: "*"}, Groups: []cloudflareGroup{{ID: cfDns}}}}
+						if mode != "domain grant" || !sameCloudflarePolicies(body.Policies, want) {
+							t.Fatalf("unexpected grant policy: %+v", body.Policies)
+						}
+						cfJSON(w, cloudflareToken{ID: cfChild, Value: "child-secret", Status: "active", Policies: body.Policies, ExpiresAt: body.ExpiresAt})
+						return
 					}
 					if body.Name != "Passlet resource discovery" || time.Until(body.ExpiresAt) > 5*time.Minute || time.Until(body.ExpiresAt) < 4*time.Minute {
 						t.Error("unexpected discovery lifetime or name")
@@ -107,6 +115,9 @@ func TestCloudflareResourceDiscovery(t *testing.T) {
 					items := []cloudflareResource{}
 					if r.URL.Path == "/zones" {
 						items = append(items, cloudflareResource{cfZone, "example.com"})
+						if mode == "ambiguous domain" {
+							items = append(items, cloudflareResource{cfAccount, "EXAMPLE.com"})
+						}
 					} else if r.URL.Query().Get("page") == "1" || mode == "duplicate" {
 						for i := range 50 {
 							items = append(items, cloudflareResource{fmt.Sprintf("%032x", i), fmt.Sprintf("Account %d", i)})
@@ -127,6 +138,33 @@ func TestCloudflareResourceDiscovery(t *testing.T) {
 			if mode == "write failure" {
 				os.MkdirAll(filepath.Dir(StateDir()), 0700)
 				os.WriteFile(StateDir(), nil, 0600)
+			}
+			switch mode {
+			case "domain grant", "missing domain", "ambiguous domain", "refresh failed":
+				r := cfRequest()
+				r.Zones = []string{"EXAMPLE.com"}
+				r.Permissions = map[string]string{"zone": "read"}
+				if mode == "missing domain" {
+					r.Zones = []string{"unknown.example"}
+				}
+				for range 2 {
+					g, err := c.Mint(ctx, cfCredentials(), r)
+					if mode == "domain grant" {
+						if err != nil || len(g.ZoneIDs) != 1 || g.ZoneIDs[0] != cfZone || g.Zones[0] != "example.com" || listed != 3 || revoked != 2 {
+							t.Fatalf("resolution failed: %v, %v, %d pages, %d revoked", g.ZoneIDs, err, listed, revoked)
+						}
+						continue
+					}
+					want := map[string]string{"missing domain": "cloudflare_zone_not_found", "ambiguous domain": "ambiguous_cloudflare_zone_use_zone_id", "refresh failed": "cloudflare_http_403"}[mode]
+					if err == nil || err.Error() != want || g.Token != "" {
+						t.Fatalf("expected %s, got %v", want, err)
+					}
+					if mode != "refresh failed" && (listed != 3 || revoked != 2) {
+						t.Fatalf("unexpected refresh count: %d pages, %d revoked", listed, revoked)
+					}
+					break
+				}
+				return
 			}
 			err := c.RefreshResources(ctx, cfCredentials())
 			if (err == nil) != (mode == "success") {
@@ -150,7 +188,7 @@ func TestCloudflareResourceDiscovery(t *testing.T) {
 					t.Fatal("unsafe catalog")
 				}
 				prompt := cfRequest().Prompt(Caller{Transport: "unix"})
-				if !strings.Contains(prompt, cfZone+" (example.com, cached)") {
+				if !strings.Contains(prompt, "Zones:\n• example.com\n\nPermissions:") {
 					t.Fatal(prompt)
 				}
 				accountRequest := cfRequest()
@@ -192,5 +230,12 @@ func TestCloudflareLongResourceLabel(t *testing.T) {
 	label := cloudflareResourceLabel(cfZone, map[string]string{cfZone: strings.Repeat("x", 100)})
 	if label != cfZone+" ("+strings.Repeat("x", 61)+"..., cached)" {
 		t.Fatal(label)
+	}
+}
+
+func TestDuplicateResolvedCloudflareZone(t *testing.T) {
+	_, err := resolveZoneIDs([]string{cfZone, "example.com"}, map[string]string{cfZone: "example.com"})
+	if err == nil || err.Error() != "duplicate_cloudflare_zone" {
+		t.Fatal(err)
 	}
 }

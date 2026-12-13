@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -88,4 +89,32 @@ func (c *Cloudflare) discoverResources(ctx context.Context, credentials Credenti
 			return resources, nil
 		}
 	}
+}
+
+var errZoneNotFound = errors.New("cloudflare_zone_not_found")
+
+func resolveZoneIDs(zones []string, catalog map[string]string) ([]string, error) {
+	var ids []string
+	for _, zone := range zones {
+		id := zone
+		if !cloudflareID.MatchString(zone) {
+			id = ""
+			for candidate, name := range catalog {
+				if cloudflareID.MatchString(candidate) && strings.EqualFold(name, zone) {
+					if id != "" {
+						return nil, errors.New("ambiguous_cloudflare_zone_use_zone_id")
+					}
+					id = candidate
+				}
+			}
+			if id == "" {
+				return nil, errZoneNotFound
+			}
+		}
+		if slices.Contains(ids, id) {
+			return nil, errors.New("duplicate_cloudflare_zone")
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }

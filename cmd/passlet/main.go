@@ -93,7 +93,7 @@ Example:
 		var noCache, stdout bool
 		fs.StringVar(&endpoint, "endpoint", "", "override the environment, saved endpoint, or default local socket")
 		fs.StringVar(&provider, "provider", "", "credential provider: github (default) or cloudflare")
-		fs.StringVar(&zones, "zones", "", "comma-separated Cloudflare zone IDs (exclusive with --account)")
+		fs.StringVar(&zones, "zones", "", "comma-separated Cloudflare zone domains or IDs (exclusive with --account)")
 		fs.StringVar(&repos, "repos", "", "comma-separated owner/repository list")
 		fs.StringVar(&org, "org", "", "organization-wide permission target (exclusive with --repos/--account)")
 		fs.StringVar(&account, "account", "", "GitHub handle or Cloudflare account ID (exclusive with --repos/--org/--zones)")
@@ -274,13 +274,16 @@ func execCloudflare(ctx context.Context, grant passlet.Grant, args []string) err
 		switch key {
 		case "CF_ACCOUNT_ID", "CF_API_BASE_URL", "CF_API_EMAIL", "CF_API_KEY", "CF_API_TOKEN", "CF_EMAIL",
 			"CLOUDFLARE_ACCESS_CLIENT_ID", "CLOUDFLARE_ACCESS_CLIENT_SECRET", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_BASE_URL",
-			"CLOUDFLARE_API_EMAIL", "CLOUDFLARE_API_HEADERS", "CLOUDFLARE_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_EMAIL",
+			"CLOUDFLARE_API_EMAIL", "CLOUDFLARE_API_HEADERS", "CLOUDFLARE_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_EMAIL", "CLOUDFLARE_ZONE_ID",
 			"WRANGLER_BASIN_SQL_AUTH_TOKEN", "WRANGLER_R2_SQL_AUTH_TOKEN":
 			continue
 		}
 		cmd.Env = append(cmd.Env, entry)
 	}
 	cmd.Env = append(cmd.Env, "CLOUDFLARE_API_TOKEN="+grant.Token)
+	if ids := grant.ResolvedZoneIDs(); len(ids) == 1 {
+		cmd.Env = append(cmd.Env, "CLOUDFLARE_ZONE_ID="+ids[0])
+	}
 	if grant.Account != "" {
 		cmd.Env = append(cmd.Env, "CLOUDFLARE_ACCOUNT_ID="+grant.Account)
 	}

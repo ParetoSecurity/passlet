@@ -1,6 +1,6 @@
 {
   "name": "passlet-dev",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Request scoped GitHub credentials with approval on your Mac.",
   "license": "MIT"
 }

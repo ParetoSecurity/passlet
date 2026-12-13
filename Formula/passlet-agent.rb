@@ -1,18 +1,18 @@
 class PassletAgent < Formula
   desc "Short-lived credentials for your agents"
   homepage "https://passlet.dev"
-  version "0.15.1"
+  version "0.16.0"
   license "MIT"
 
   depends_on :linux
 
   on_arm do
     url "https://github.com/ParetoSecurity/passlet/releases/download/v#{version}/passlet_#{version}_linux_arm64.tar.gz"
-    sha256 "93b96b1f166e7da0920d17a91f8e7fd27c87c91cc2aea386d580304ec02d36d5"
+    sha256 "92e71194e102828f2409bcce597e7ee56f6bd90dadc8715298c915dfd8632c55"
   end
   on_intel do
     url "https://github.com/ParetoSecurity/passlet/releases/download/v#{version}/passlet_#{version}_linux_amd64.tar.gz"
-    sha256 "b36e7966554b7a9209767f835b3135937a4c4162e0738a77defdf8d04c3ef114"
+    sha256 "fb34defe3b139b37e76047c440ee518836b8a0b20c36ab69dd3a87ea65a10654"
   end
 
   def install

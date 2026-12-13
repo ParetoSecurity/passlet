@@ -1,6 +1,6 @@
 cask "passlet" do
-  version "0.15.1"
-  sha256 "eb8930f5bfdb0586ddef3faada78e7582fd9262ce515c6068148f7a5a7541081"
+  version "0.16.0"
+  sha256 "127f31592cdf0d00e7ee3222d05d8f69d48de84d212d808ba6f547451e3a49e0"
 
   url "https://github.com/ParetoSecurity/passlet/releases/download/v#{version}/passlet_#{version}_macos.zip"
   name "Passlet"

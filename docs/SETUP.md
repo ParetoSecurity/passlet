@@ -257,7 +257,7 @@ Setup reserves localhost port 17402 before prompting for a handle or opening Key
 
 Passlet can forward your Mac's SSH agent to a paired Agent without keeping an SSH tunnel or network connection open. This works with Secretive or another SSH agent. Passlet holds no SSH private keys and does not bypass the upstream agent's signing approval policy.
 
-On Linux, enable forwarding declaratively with Home Manager. It enables a systemd socket and sets `SSH_AUTH_SOCK` to `~/.local/share/passlet/ssh-agent.sock`:
+On Linux or a headless Mac, enable the SSH-agent proxy in Home Manager:
 
 ```nix
 programs.passlet = {
@@ -266,11 +266,11 @@ programs.passlet = {
 };
 ```
 
-Systemd starts a Passlet process only when a client connects. That process exits when the client disconnects or its connection times out. No Passlet proxy process runs while the socket is unused.
+On a headless Mac, also set `programs.passlet.service.enable = false;` to run only the client. Pair once, then open a fresh SSH login using a shell that loads Home Manager’s session variables. Linux uses a systemd socket at `~/.local/share/passlet/ssh-agent.sock`. On macOS, launchd provides a private socket in the user's background session, including SSH logins before any graphical login. The shell sets `SSH_AUTH_SOCK` when you have no existing agent. Both platforms start Passlet on demand for each connection.
 
 For manual use or debugging, run `passlet ssh-agent` in one terminal. It stays in the foreground. In another terminal, set `export SSH_AUTH_SOCK="$HOME/.local/share/passlet/ssh-agent.sock"` before using SSH or sudo.
 
-A persistent terminal server such as Rex must inherit `SSH_AUTH_SOCK` with that path. Restart its user service after changing its environment, or export the variable in the existing terminal. This proxy is local only; each agent-protocol request opens a fresh connection to the saved, paired Approver.
+A persistent terminal server such as Rex must inherit the selected `SSH_AUTH_SOCK`. Restart its user service after changing its environment, or export the variable in the existing terminal. This proxy is local only; each agent-protocol request opens a fresh connection to the saved, paired Approver.
 
 On the Approver Mac, configure the upstream socket. For Secretive with Home Manager:
 

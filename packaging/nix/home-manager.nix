@@ -32,6 +32,8 @@ let
     fi
     exec ${pkgs.tailscale}/bin/tailscale "$@"
   '';
+  sshAgentLabel = "dev.passlet.ssh-agent";
+  sshAgentFile = "Library/LaunchAgents/${sshAgentLabel}.plist";
   plist = "${config.home.homeDirectory}/Library/LaunchAgents/dev.passlet.agent.plist";
 in {
   options.programs.passlet = {
@@ -43,7 +45,7 @@ in {
       default = pkgs.callPackage ./package.nix { };
       description = "Passlet release package, including the signed macOS helper.";
     };
-    sshAgent.enable = lib.mkEnableOption "Run an on-demand SSH-agent proxy on Linux";
+    sshAgent.enable = lib.mkEnableOption "Run an on-demand SSH-agent proxy";
     service.enable = lib.mkOption {
       type = lib.types.bool;
       default = pkgs.stdenv.hostPlatform.isDarwin;
@@ -81,7 +83,7 @@ in {
       });
     };
   };
-  config = lib.mkIf cfg.enable {
+  config = lib.mkMerge [ (lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
     programs.claude-code = lib.mkIf cfg.plugins.claude-code.enable {
       enable = lib.mkDefault true;
@@ -102,9 +104,29 @@ in {
       recursive = true;
       source = plugin;
     };
-    home.sessionVariables = lib.mkIf cfg.sshAgent.enable {
+    home.sessionVariables = lib.mkIf (cfg.sshAgent.enable && pkgs.stdenv.hostPlatform.isLinux) {
       SSH_AUTH_SOCK = "${config.home.homeDirectory}/.local/share/passlet/ssh-agent.sock";
     };
+    home.file.${sshAgentFile} = lib.mkIf (cfg.sshAgent.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+      text = lib.generators.toPlist { escape = true; } {
+        Label = sshAgentLabel;
+        LimitLoadToSessionType = "Background";
+        ProgramArguments = [ executable "ssh-agent" "--stdio" ];
+        Sockets.Listener = { SecureSocketWithKey = "PASSLET_SSH_AUTH_SOCK"; SockPathMode = 384; };
+        inetdCompatibility.Wait = false;
+      };
+    };
+    home.sessionVariablesExtra = lib.mkIf (cfg.sshAgent.enable && pkgs.stdenv.hostPlatform.isDarwin) ''
+      if [ ! -S "''${SSH_AUTH_SOCK:-}" ]; then
+        passlet_socket=$(/bin/launchctl getenv PASSLET_SSH_AUTH_SOCK || :)
+        if [ ! -S "$passlet_socket" ]; then
+          /bin/launchctl bootstrap "user/$(/usr/bin/id -u)" "$HOME/${sshAgentFile}" 2>/dev/null || :
+          passlet_socket=$(/bin/launchctl getenv PASSLET_SSH_AUTH_SOCK || :)
+        fi
+        if [ -S "$passlet_socket" ]; then export SSH_AUTH_SOCK="$passlet_socket"; fi
+        unset passlet_socket
+      fi
+    '';
     systemd.user.sockets.passlet-ssh-agent = lib.mkIf (cfg.sshAgent.enable && pkgs.stdenv.hostPlatform.isLinux) {
       Unit.Description = "Passlet SSH-agent socket";
       Socket = {
@@ -132,9 +154,6 @@ in {
     assertions = [{
       assertion = !cfg.service.enable || pkgs.stdenv.hostPlatform.isDarwin;
       message = "The Passlet approver requires macOS. Linux installs the agent CLI only.";
-    } {
-      assertion = !cfg.sshAgent.enable || pkgs.stdenv.hostPlatform.isLinux;
-      message = "The managed Passlet SSH-agent proxy service requires Linux.";
     }];
     home.activation.passletOwnership = lib.mkIf cfg.service.enable (lib.hm.dag.entryBefore [ "writeBoundary" ] ''
       plist=${lib.escapeShellArg plist}
@@ -159,5 +178,19 @@ in {
         run /bin/launchctl bootstrap "gui/$UID" "$plist"
       fi
     '');
-  };
+  }) (lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    # Home Manager manages LaunchAgents in the GUI domain. SSH uses the user domain.
+    home.activation.passletSshAgent = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      if [[ -n "''${oldGenPath:-}" && -e "$oldGenPath/home-files/${sshAgentFile}" &&
+            ! "$oldGenPath/home-files/${sshAgentFile}" -ef "$newGenPath/home-files/${sshAgentFile}" ]] &&
+         /bin/launchctl print "user/$UID/${sshAgentLabel}" >/dev/null 2>&1; then
+        run /bin/launchctl bootout --wait "user/$UID/${sshAgentLabel}"
+      fi
+      if [[ -f "$newGenPath/home-files/${sshAgentFile}" ]] &&
+         /bin/launchctl print "user/$UID" >/dev/null 2>&1 &&
+         ! /bin/launchctl print "user/$UID/${sshAgentLabel}" >/dev/null 2>&1; then
+        run /bin/launchctl bootstrap "user/$UID" "$HOME/${sshAgentFile}" || /bin/launchctl print "user/$UID/${sshAgentLabel}" >/dev/null
+      fi
+    '';
+  }) ];
 }

@@ -20,7 +20,7 @@ let
         home.username = "alice";
         home.homeDirectory = if platformPkgs.stdenv.hostPlatform.isDarwin then "/Users/alice" else "/home/alice";
         home.stateVersion = "25.05";
-        programs.passlet = { enable = enabled; inherit package; service.tailscale = tailscale; service.sshAgentSocket = if tailscale then "/Users/alice/.ssh/agent.sock" else null; sshAgent.enable = platformPkgs.stdenv.hostPlatform.isLinux; }
+        programs.passlet = { enable = enabled; inherit package; service.tailscale = tailscale; service.sshAgentSocket = if tailscale then "/Users/alice/.ssh/agent.sock" else null; sshAgent.enable = platformPkgs.stdenv.hostPlatform.isLinux || service == false; }
           // lib.optionalAttrs (service != null) { service.enable = service; };
       } ];
     }).config;
@@ -59,6 +59,8 @@ let
   cache = ".codex/plugins/cache/passlet/passlet-dev/${pluginVersion}";
   marketplace = plugins.programs.codex.settings.marketplaces.passlet.source;
   plist = mac.programs.passlet.service.plist.text;
+  sshAgentFile = "Library/LaunchAgents/dev.passlet.ssh-agent.plist";
+  sshAgentPlist = client.home.file.${sshAgentFile}.text;
   activation = mac.home.activation.passletAgent.data;
   result = { inherit plist; } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
     inherit activation;
@@ -102,6 +104,16 @@ assert linux.systemd.user.sockets.passlet-ssh-agent.Socket.Accept;
 assert linux.systemd.user.sockets.passlet-ssh-agent.Socket.SocketMode == "0600";
 assert linux.systemd.user.sockets.passlet-ssh-agent.Socket.MaxConnections == 32;
 assert linux.systemd.user.sockets.passlet-ssh-agent.Install.WantedBy == [ "sockets.target" ];
+assert builtins.all (a: a.assertion) client.assertions;
+assert !(mac.home.file ? ${sshAgentFile});
+assert !(disabled.home.file ? ${sshAgentFile});
+assert !(linux.home.file ? ${sshAgentFile});
+assert lib.hasInfix "<string>Background</string>" sshAgentPlist;
+assert lib.hasInfix (builtins.unsafeDiscardStringContext "<string>${fakePackage}/bin/passlet</string>") sshAgentPlist;
+assert lib.hasInfix "<string>--stdio</string>" sshAgentPlist;
+assert lib.hasInfix "<string>PASSLET_SSH_AUTH_SOCK</string>" sshAgentPlist;
+assert lib.hasInfix "<integer>384</integer>" sshAgentPlist;
+assert lib.hasInfix "launchctl getenv PASSLET_SSH_AUTH_SOCK" client.home.sessionVariablesExtra;
 assert !(mac.systemd.user.sockets ? passlet-ssh-agent);
 assert !(mac.systemd.user.services ? "passlet-ssh-agent@");
 assert lib.hasInfix "<string>dev.passlet.agent</string>" plist;

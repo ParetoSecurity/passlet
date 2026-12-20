@@ -43,6 +43,11 @@ func grantCovers(g Grant, r Request) bool {
 			return false
 		}
 	}
+	// A repository grant that also holds organization permissions only
+	// serves requests that ask for organization permissions too.
+	if len(g.Repositories) > 0 && hasOrganizationPermission(g.Permissions) && !hasOrganizationPermission(r.Permissions) {
+		return false
+	}
 	for name, level := range r.Permissions {
 		if permissionLevel(g.Permissions[name]) < permissionLevel(level) {
 			return false

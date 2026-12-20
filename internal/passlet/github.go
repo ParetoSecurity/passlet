@@ -134,7 +134,7 @@ func (g *GitHub) Mint(ctx context.Context, c Credentials, r Request) (Grant, err
 		}
 		for _, i := range installations.Items {
 			if strings.EqualFold(i.Account.Login, owner) {
-				if r.Organization != "" && i.Account.Type != "Organization" {
+				if (r.Organization != "" || r.hasOrganizationPermissions()) && i.Account.Type != "Organization" {
 					return Grant{}, errors.New("target_is_not_an_organization")
 				}
 				if r.Account != "" && i.Account.Type != "User" {

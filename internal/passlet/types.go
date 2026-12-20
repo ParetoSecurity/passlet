@@ -117,16 +117,53 @@ func (r *Request) Validate() error {
 			return errors.New("invalid_permission")
 		}
 	}
+	repositoryPermissions := 0
 	for name := range r.Permissions {
-		if name != "metadata" && permissionCatalog[name].Scope != scope {
-			return errors.New("permission_requires_" + permissionCatalog[name].Scope + "_scope")
+		if name == "metadata" {
+			continue
 		}
+		s := permissionCatalog[name].Scope
+		if s == "repository" {
+			repositoryPermissions++
+		}
+		// A repository grant may add the organization permissions in
+		// repositoryOrganizationPermissions for the organization that owns its
+		// repositories, e.g. issues together with that organization's projects.
+		if s != scope && (scope != "repository" || permissionLevel(r.Permissions[name]) > permissionLevel(repositoryOrganizationPermissions[name])) {
+			return errors.New("permission_requires_" + s + "_scope")
+		}
+	}
+	// Organization permissions alone belong in an organization grant.
+	if r.hasOrganizationPermissions() && repositoryPermissions == 0 {
+		return errors.New("permission_requires_organization_scope")
 	}
 	// Metadata read is intrinsic to GitHub repository tokens.
 	r.Permissions["metadata"] = "read"
 	sort.Strings(r.Repositories)
 	return nil
 }
+
+// repositoryOrganizationPermissions are the organization permissions, with
+// their highest level, that a repository grant may include for the
+// organization that owns its repositories. Other organization permissions and
+// higher levels need an organization grant.
+var repositoryOrganizationPermissions = map[string]string{"organization_projects": "write"}
+
+// hasOrganizationPermissions reports whether a repository request also asks
+// for permissions on the organization that owns its repositories.
+func (r Request) hasOrganizationPermissions() bool {
+	return len(r.Repositories) > 0 && hasOrganizationPermission(r.Permissions)
+}
+
+func hasOrganizationPermission(permissions map[string]string) bool {
+	for name := range permissions {
+		if permissionCatalog[name].Scope == "organization" {
+			return true
+		}
+	}
+	return false
+}
+
 func safeLabel(s string) string {
 	var b strings.Builder
 	for _, c := range s {
@@ -198,6 +235,12 @@ func (r Request) Prompt(c Caller) string {
 		lines = append(lines, "Organization: "+r.Organization, "", "Repositories:", "• all")
 	case r.Account != "":
 		lines = append(lines, "Account: "+r.Account, "", "Repositories:", "• all")
+	case r.hasOrganizationPermissions():
+		// The owner's account type is only known after approval, when Mint
+		// can query the installation, so the prompt does not call it an
+		// organization.
+		owner, _, _ := strings.Cut(r.Repositories[0], "/")
+		lines = append(lines, "Owner: "+owner, "", "Repositories:")
 	default:
 		lines = append(lines, "Repositories:")
 	}
@@ -214,7 +257,7 @@ func (r Request) Prompt(c Caller) string {
 			body = append(body, "• "+repo)
 		}
 		if remaining := len(r.Repositories) - shown; remaining > 0 {
-			if shown == 0 {
+			if shown == 0 && !r.hasOrganizationPermissions() {
 				owner, _, _ := strings.Cut(r.Repositories[0], "/")
 				body = append(body, "Owner: "+owner)
 			}

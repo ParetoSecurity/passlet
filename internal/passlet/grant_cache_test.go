@@ -44,6 +44,7 @@ func TestCacheScopeAndExpiry(t *testing.T) {
 		{"other organization", func(g *Grant) { g.Organization = "bob"; g.Repositories = nil }, false},
 		{"other account", func(g *Grant) { g.Account = "bob"; g.Repositories = nil }, false},
 		{"organization missing permission", func(g *Grant) { g.Organization = "alice"; g.Repositories = nil; delete(g.Permissions, "contents") }, false},
+		{"extra organization permission", func(g *Grant) { g.Permissions["organization_projects"] = "write" }, false},
 		{"near expiry", func(g *Grant) { g.ExpiresAt = time.Now().Add(30 * time.Second) }, false},
 		{"enough remaining time", func(g *Grant) { g.ExpiresAt = time.Now().Add(90 * time.Second) }, true},
 		{"expired", func(g *Grant) { g.ExpiresAt = time.Now().Add(-time.Second) }, false},
@@ -64,6 +65,13 @@ func TestCacheScopeAndExpiry(t *testing.T) {
 	r.Permissions["contents"] = "write"
 	if grantCovers(cacheFixtureGrant(), r) {
 		t.Fatal("read granted write")
+	}
+	mixed := cacheFixtureGrant()
+	mixed.Permissions["organization_projects"] = "write"
+	r = cacheFixtureRequest()
+	r.Permissions["organization_projects"] = "read"
+	if !grantCovers(mixed, r) {
+		t.Fatal("organization permissions not reused for a matching request")
 	}
 	for _, target := range []string{"organization", "account"} {
 		r := Request{Permissions: map[string]string{"metadata": "read"}}

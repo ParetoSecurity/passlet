@@ -27,7 +27,7 @@ Use the task's actual repositories and minimum permissions. Allow at least 130 s
 | Read CI check results | `checks:read` |
 | Administer a repository | `administration:write` |
 
-Group repositories belonging to the same owner into one request, up to 100. Different owners need separate grants. Metadata read is included automatically. Use `--org NAME` for organization operations such as `members:write`, or `--account HANDLE` for account operations such as `git_ssh_keys:write`.
+Group repositories belonging to the same owner into one request, up to 100. Different owners need separate grants. Metadata read is included automatically. Use `--org NAME` for organization operations such as `members:write`, or `--account HANDLE` for account operations such as `git_ssh_keys:write`. A `--repos` grant may add `organization_projects` for the organization that owns those repositories, together with at least one repository permission: `--repos acme/todo --permissions issues:write,organization_projects:write` covers the repository's issues and the organization's projects in one token.
 
 Push to the named remote, never to a URL, so the branch keeps `origin` as its upstream. Rewrite the remote address for that push only, leaving `origin` unchanged. When `origin` or its push URL is SSH, in either form, this push goes over HTTPS through Passlet. When it is HTTPS, the rewrite does nothing:
 

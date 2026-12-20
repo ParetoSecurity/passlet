@@ -199,3 +199,55 @@ func TestMintExplicitOrganizationAndAccountScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestMintRepositoryGrantWithOrganizationPermissions(t *testing.T) {
+	for _, mode := range []string{"ok", "user-owner"} {
+		t.Run(mode, func(t *testing.T) {
+			calls := 0
+			h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/user":
+					json.NewEncoder(w).Encode(map[string]string{"login": "alice"})
+				case "/user/installations":
+					typ := "Organization"
+					if mode == "user-owner" {
+						typ = "User"
+					}
+					json.NewEncoder(w).Encode(map[string]any{"installations": []any{map[string]any{"id": 42, "account": map[string]string{"login": "acme", "type": typ}}}})
+				case "/user/installations/42/repositories":
+					json.NewEncoder(w).Encode(map[string]any{"repositories": []any{map[string]any{"id": 7, "full_name": "acme/todo"}}})
+				case "/applications/client/token/scoped":
+					calls++
+					var body struct {
+						Target      string            `json:"target"`
+						IDs         []int64           `json:"repository_ids"`
+						Permissions map[string]string `json:"permissions"`
+					}
+					json.NewDecoder(r.Body).Decode(&body)
+					if body.Target != "acme" || len(body.IDs) != 1 || body.IDs[0] != 7 || body.Permissions["issues"] != "write" || body.Permissions["organization_projects"] != "write" {
+						t.Errorf("unexpected scoped request %+v", body)
+					}
+					perms := map[string]string{"issues": "write", "organization_projects": "write", "metadata": "read"}
+					json.NewEncoder(w).Encode(map[string]any{"token": "child", "expires_at": time.Now().Add(time.Hour), "user": map[string]string{"login": "alice"}, "installation": map[string]any{"repository_selection": "selected", "permissions": perms, "account": map[string]string{"login": "acme"}}})
+				default:
+					t.Error("unexpected endpoint", r.URL.Path)
+					w.WriteHeader(404)
+				}
+			}))
+			defer h.Close()
+			g := NewGitHub()
+			g.API = h.URL
+			req := Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write", "organization_projects": "write"}}
+			grant, err := g.Mint(context.Background(), Credentials{ClientID: "client", ClientSecret: "secret", AccessToken: "parent"}, req)
+			if mode == "ok" {
+				if err != nil || grant.Organization != "" || len(grant.Repositories) != 1 || grant.Permissions["organization_projects"] != "write" {
+					t.Fatalf("unexpected grant %+v, %v", grant, err)
+				}
+				return
+			}
+			if err == nil || err.Error() != "target_is_not_an_organization" || calls != 0 {
+				t.Fatalf("minted organization permissions for a user-owned repository: %v", err)
+			}
+		})
+	}
+}

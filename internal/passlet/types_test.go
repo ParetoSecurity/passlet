@@ -82,12 +82,24 @@ func TestLargeRepositoryPromptPreservesOwnerPermissionsAndCount(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		r.Repositories = append(r.Repositories, fmt.Sprintf("%s/%096d", owner, i))
 	}
+	t.Run("repository only", func(t *testing.T) {
+		checkLargeRepositoryPrompt(t, r, owner)
+	})
+	t.Run("with organization projects", func(t *testing.T) {
+		delete(r.Permissions, "security_events")
+		r.Permissions["organization_projects"] = "write"
+		checkLargeRepositoryPrompt(t, r, owner)
+	})
+}
+
+func checkLargeRepositoryPrompt(t *testing.T, r Request, owner string) {
+	t.Helper()
 	if err := r.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	before := append([]string(nil), r.Repositories...)
 	prompt := r.Prompt(Caller{Name: strings.Repeat("c", 100)})
-	if len(prompt) > 650 || !strings.Contains(prompt, "Owner: "+owner) {
+	if len(prompt) > 650 || strings.Count(prompt, "Owner: "+owner) != 1 {
 		t.Fatalf("invalid approval prompt: %s", prompt)
 	}
 	shown := strings.Count(prompt, "• "+owner+"/")
@@ -154,5 +166,49 @@ func TestMetadataOnlyPromptOmitsEmptyPermissions(t *testing.T) {
 	prompt := r.Prompt(Caller{Transport: "unix"})
 	if strings.Contains(prompt, "Permissions:") || !strings.HasSuffix(prompt, "• alice/repo") || r.Permissions["metadata"] != "read" {
 		t.Fatalf("unexpected baseline permission prompt: %q", prompt)
+	}
+}
+
+func TestRepositoryRequestMayAddOwnerOrganizationPermissions(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		req  Request
+		want string
+	}{
+		{"repository with organization permission", Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write", "organization_projects": "write"}}, ""},
+		{"repository with other organization permission", Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write", "members": "write"}}, "permission_requires_organization_scope"},
+		{"repository with organization administration", Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"contents": "write", "organization_administration": "write"}}, "permission_requires_organization_scope"},
+		{"repository with organization projects admin", Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write", "organization_projects": "admin"}}, "permission_requires_organization_scope"},
+		{"repository with only organization permissions", Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"organization_projects": "write"}}, "permission_requires_organization_scope"},
+		{"repository with account permission", Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write", "git_ssh_keys": "write"}}, "permission_requires_account_scope"},
+		{"organization with repository permission", Request{Organization: "acme", Permissions: map[string]string{"issues": "write", "organization_projects": "write"}}, "permission_requires_repository_scope"},
+		{"account with organization permission", Request{Account: "alice", Permissions: map[string]string{"organization_projects": "write"}}, "permission_requires_organization_scope"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.req.Validate()
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || err.Error() != tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestPromptNamesOwnerForRepositoryGrantWithOrganizationPermissions(t *testing.T) {
+	r := Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write", "organization_projects": "write"}}
+	if err := r.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	prompt := r.Prompt(Caller{Transport: "unix"})
+	for _, want := range []string{"Owner: acme\n\nRepositories:\n• acme/todo", "• issues: write", "• organization_projects: write"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt lacks %q: %s", want, prompt)
+		}
+	}
+	plain := Request{Repositories: []string{"acme/todo"}, Permissions: map[string]string{"issues": "write"}}
+	if err := plain.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain.Prompt(Caller{Transport: "unix"}), "Owner:") {
+		t.Fatal("repository-only prompt names the owner")
 	}
 }

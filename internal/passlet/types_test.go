@@ -82,12 +82,24 @@ func TestLargeRepositoryPromptPreservesOwnerPermissionsAndCount(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		r.Repositories = append(r.Repositories, fmt.Sprintf("%s/%096d", owner, i))
 	}
+	t.Run("repository only", func(t *testing.T) {
+		checkLargeRepositoryPrompt(t, r, owner)
+	})
+	t.Run("with organization projects", func(t *testing.T) {
+		delete(r.Permissions, "security_events")
+		r.Permissions["organization_projects"] = "write"
+		checkLargeRepositoryPrompt(t, r, owner)
+	})
+}
+
+func checkLargeRepositoryPrompt(t *testing.T, r Request, owner string) {
+	t.Helper()
 	if err := r.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	before := append([]string(nil), r.Repositories...)
 	prompt := r.Prompt(Caller{Name: strings.Repeat("c", 100)})
-	if len(prompt) > 650 || !strings.Contains(prompt, "Owner: "+owner) {
+	if len(prompt) > 650 || strings.Count(prompt, "Owner: "+owner) != 1 {
 		t.Fatalf("invalid approval prompt: %s", prompt)
 	}
 	shown := strings.Count(prompt, "• "+owner+"/")

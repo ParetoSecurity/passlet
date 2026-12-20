@@ -257,7 +257,7 @@ func (r Request) Prompt(c Caller) string {
 			body = append(body, "• "+repo)
 		}
 		if remaining := len(r.Repositories) - shown; remaining > 0 {
-			if shown == 0 {
+			if shown == 0 && !r.hasOrganizationPermissions() {
 				owner, _, _ := strings.Cut(r.Repositories[0], "/")
 				body = append(body, "Owner: "+owner)
 			}

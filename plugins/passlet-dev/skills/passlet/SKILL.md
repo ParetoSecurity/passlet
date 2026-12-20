@@ -24,7 +24,8 @@ Use the task's actual repositories and minimum permissions. Allow at least 130 s
 | Push a branch and create/update its PR | `contents:write,pull_requests:write` |
 | Read or update issues | `issues:read` or `issues:write` |
 | Inspect Actions runs | `actions:read` |
-| Read CI check results | `checks:read` |
+| Read a commit's check runs with `gh api repos/OWNER/REPO/commits/REF/check-runs` | `checks:read` |
+| Read a PR's CI checks with `gh pr checks` | `contents:read,pull_requests:read,checks:read,actions:read` |
 | Administer a repository | `administration:write` |
 
 Group repositories belonging to the same owner into one request, up to 100. Different owners need separate grants. Metadata read is included automatically. Use `--org NAME` for organization operations such as `members:write`, or `--account HANDLE` for account operations such as `git_ssh_keys:write`. A `--repos` grant may add `organization_projects` for the organization that owns those repositories, together with at least one repository permission: `--repos acme/todo --permissions issues:write,organization_projects:write` covers the repository's issues and the organization's projects in one token.

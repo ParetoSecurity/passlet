@@ -14,6 +14,12 @@ Approve access to one Cloudflare account or up to three zones. An agent can reus
 
 Use `--zones example.com` from any paired agent. Touch ID shows the domain and requested permissions. If the domain is new to the Mac, Passlet refreshes its catalog under the same approval. For a single zone, the command receives its ID in `CLOUDFLARE_ZONE_ID`.
 
+## Issues on organization project boards
+
+<AddedIn version="0.17.0" />
+
+Add `organization_projects` to a repository request, for example `--repos acme/todo --permissions issues:write,organization_projects:write`. One token can then read the repository's issues and update their cards on the organization's project boards. Touch ID names the owner, and Passlet refuses the grant if that owner is not an organization. See [Administrative access](SETUP.md#administrative-access).
+
 ## Install Agent
 
 Approver requires macOS. Agent supports macOS and Linux. Follow the [installation guide](INSTALLATION.md) to configure Approver and set up GitHub first.

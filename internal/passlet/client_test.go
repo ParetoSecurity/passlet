@@ -25,6 +25,8 @@ func TestClientResponseErrors(t *testing.T) {
 		{"forbidden", `{"error":"github_http_403"}`, "github_access_denied_check_App_permissions_installation_approval_and_org_policy", 403},
 		{"expired authorization", `{"error":"github_http_401"}`, "reauthorization_required", 401},
 		{"denied approval", `{"error":"approval_denied"}`, "approval_denied", 403},
+		{"owner is not an organization", `{"error":"target_is_not_an_organization"}`, "target_is_not_an_organization", 502},
+		{"owner is not a user", `{"error":"target_is_not_a_user"}`, "target_is_not_a_user", 502},
 		{"malformed error", "not JSON", "grant_failed", 500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

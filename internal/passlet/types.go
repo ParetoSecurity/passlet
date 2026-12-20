@@ -129,7 +129,7 @@ func (r *Request) Validate() error {
 		// A repository grant may add the organization permissions in
 		// repositoryOrganizationPermissions for the organization that owns its
 		// repositories, e.g. issues together with that organization's projects.
-		if s != scope && (scope != "repository" || !repositoryOrganizationPermissions[name]) {
+		if s != scope && (scope != "repository" || permissionLevel(r.Permissions[name]) > permissionLevel(repositoryOrganizationPermissions[name])) {
 			return errors.New("permission_requires_" + s + "_scope")
 		}
 	}
@@ -143,10 +143,11 @@ func (r *Request) Validate() error {
 	return nil
 }
 
-// repositoryOrganizationPermissions are the organization permissions a
-// repository grant may include for the organization that owns its
-// repositories. Other organization permissions need an organization grant.
-var repositoryOrganizationPermissions = map[string]bool{"organization_projects": true}
+// repositoryOrganizationPermissions are the organization permissions, with
+// their highest level, that a repository grant may include for the
+// organization that owns its repositories. Other organization permissions and
+// higher levels need an organization grant.
+var repositoryOrganizationPermissions = map[string]string{"organization_projects": "write"}
 
 // hasOrganizationPermissions reports whether a repository request also asks
 // for permissions on the organization that owns its repositories.
@@ -235,8 +236,11 @@ func (r Request) Prompt(c Caller) string {
 	case r.Account != "":
 		lines = append(lines, "Account: "+r.Account, "", "Repositories:", "• all")
 	case r.hasOrganizationPermissions():
+		// The owner's account type is only known after approval, when Mint
+		// can query the installation, so the prompt does not call it an
+		// organization.
 		owner, _, _ := strings.Cut(r.Repositories[0], "/")
-		lines = append(lines, "Organization: "+owner, "", "Repositories:")
+		lines = append(lines, "Owner: "+owner, "", "Repositories:")
 	default:
 		lines = append(lines, "Repositories:")
 	}

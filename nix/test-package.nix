@@ -10,7 +10,7 @@
       (source + "/assets") (source + "/testutil")
     ];
   };
-  vendorHash = "sha256-SbLr61pqgUomkGHHgiR2xkNtZVuCfvaII0Vxet7PGOA=";
+  vendorHash = "sha256-z2v4b72kG9sOSwdVHB/V9gyqFvDDU5dbxBdHCP5aC9U=";
   subPackages = [ "cmd/passlet" ];
   doCheck = false; # Tests run separately; the VM driver runs the fixture binary.
   postBuild = ''

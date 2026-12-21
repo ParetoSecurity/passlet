@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, options, pkgs, ... }:
 let
   cfg = config.programs.passlet;
   pluginSource = lib.fileset.toSource {
@@ -88,7 +88,9 @@ in {
     programs.claude-code = lib.mkIf cfg.plugins.claude-code.enable {
       enable = lib.mkDefault true;
       marketplaces.passlet = pluginSource;
-      plugins = [ plugin ];
+      # By name where Home Manager takes names: a list cannot merge with the
+      # named plugins of another module.
+      plugins = if options.programs.claude-code.plugins.type.check { passlet-dev = plugin; } then { passlet-dev = plugin; } else [ plugin ];
     };
     programs.codex = lib.mkIf cfg.plugins.codex.enable {
       enable = lib.mkDefault true;

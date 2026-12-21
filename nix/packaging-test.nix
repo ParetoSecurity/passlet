@@ -48,6 +48,7 @@ let
           service.enable = false;
         };
         programs.claude-code.package = pkgs.writeShellScriptBin "claude" "exit 0";
+        programs.claude-code.plugins.other = pkgs.emptyDirectory;
         programs.codex.package = null;
         programs.codex.settings.plugins."other@other".enabled = true;
       } ];
@@ -78,7 +79,8 @@ assert plugins.programs.codex.settings.plugins."passlet-dev@passlet".enabled;
 assert plugins.programs.codex.settings.plugins."other@other".enabled;
 assert plugins.programs.codex.settings.marketplaces.passlet.source_type == "local";
 assert toString plugins.home.file.${cache}.source == "${marketplace}/plugins/passlet-dev";
-assert builtins.elem "${marketplace}/plugins/passlet-dev" (map toString plugins.programs.claude-code.plugins);
+assert toString plugins.programs.claude-code.plugins.passlet-dev == "${marketplace}/plugins/passlet-dev";
+assert plugins.programs.claude-code.plugins ? other;
 assert toString plugins.programs.claude-code.marketplaces.passlet == marketplace;
 assert builtins.all (path: builtins.pathExists "${marketplace}/${path}") [
   ".agents/plugins/marketplace.json"

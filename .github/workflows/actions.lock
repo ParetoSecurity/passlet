@@ -10,7 +10,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'cachix/install-nix-action@v32.1.1'
         - 'nix-community/cache-nix-action@v7.0.2'
-        - 'teamniteo/gha-actions@v51'
+        - 'teamniteo/gha-actions@v53'
     '.github/workflows/claude.yml':
         - 'actions/checkout@v7.0.1'
         - 'anthropics/claude-code-action@v1.0.298'
@@ -21,14 +21,14 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'cachix/install-nix-action@v32.1.1'
         - 'nix-community/cache-nix-action@v7.0.2'
-        - 'teamniteo/gha-actions@v51'
+        - 'teamniteo/gha-actions@v53'
     '.github/workflows/release-metadata.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'cachix/install-nix-action@v32.1.1'
-        - 'teamniteo/gha-actions@v51'
+        - 'teamniteo/gha-actions@v53'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -89,9 +89,9 @@ dependencies:
         commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'
         owner_id: 108928776
         repo_id: 512644635
-    'teamniteo/gha-actions@v51':
-        ref: 'v51'
-        commit: 'sha1-4a26c9bd92534d056ac7aa2d265d5935cce057fe'
+    'teamniteo/gha-actions@v53':
+        ref: 'v53'
+        commit: 'sha1-bc899d17eea9cfa115b51865e2bcd736d4d4d55c'
         owner_id: 1309418
         repo_id: 676472132
         uses:

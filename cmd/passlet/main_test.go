@@ -93,7 +93,7 @@ func TestExecPreservesChildExitStatus(t *testing.T) {
 		}{
 			{[]string{"/bin/sh", "-c", "exit 8"}, "", 8},
 			{[]string{"/bin/sh", "-c", "kill -TERM $$"}, "", 143},
-			{[]string{"/nonexistent"}, "error: command_failed\n", 1},
+			{[]string{"/nonexistent"}, "error: command_failed: fork/exec /nonexistent: no such file or directory\n", 1},
 		} {
 			_, err := invokeCLI(t, "", append([]string{"exec", "--grant", path, "--"}, tc.args...)...)
 			var output bytes.Buffer

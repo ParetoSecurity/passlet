@@ -315,8 +315,12 @@ func commandResult(ctx context.Context, endpoint, grantFile string, grant passle
 			return fmt.Errorf("command_failed: grant_cache_update_failed: %w", cacheErr)
 		}
 	}
-	if exited != nil && exited.Exited() {
-		return childExitError(exited.ExitCode())
+	if exited != nil {
+		status := exited.Sys().(syscall.WaitStatus)
+		if status.Signaled() {
+			return childExitError(128 + int(status.Signal()))
+		}
+		return childExitError(status.ExitStatus())
 	}
 	return errors.New("command_failed")
 }

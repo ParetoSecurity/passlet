@@ -87,17 +87,19 @@ func TestExecPreservesChildExitStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, tc := range []struct {
-			script, output string
-			code           int
+			args   []string
+			output string
+			code   int
 		}{
-			{"exit 8", "", 8},
-			{"kill -KILL $$", "error: command_failed\n", 1},
+			{[]string{"/bin/sh", "-c", "exit 8"}, "", 8},
+			{[]string{"/bin/sh", "-c", "kill -TERM $$"}, "", 143},
+			{[]string{"/nonexistent"}, "error: command_failed\n", 1},
 		} {
-			_, err := invokeCLI(t, "", "exec", "--grant", path, "--", "/bin/sh", "-c", tc.script)
+			_, err := invokeCLI(t, "", append([]string{"exec", "--grant", path, "--"}, tc.args...)...)
 			var output bytes.Buffer
 			writeCommandError(&output, err)
 			if exitCode(err) != tc.code || output.String() != tc.output {
-				t.Fatalf("%q %q: got status %d and %q", provider, tc.script, exitCode(err), output.String())
+				t.Fatalf("%q %q: got status %d and %q", provider, tc.args, exitCode(err), output.String())
 			}
 		}
 	}

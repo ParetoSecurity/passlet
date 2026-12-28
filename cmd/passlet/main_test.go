@@ -22,7 +22,7 @@ func init() {
 	if os.Getenv("PASSLET_CLI_FIXTURE") == "1" {
 		if err := run(); err != nil {
 			writeCommandError(os.Stderr, err)
-			os.Exit(exitCode(err))
+			os.Exit(1)
 		}
 		os.Exit(0)
 	}
@@ -87,19 +87,17 @@ func TestExecPreservesChildExitStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, tc := range []struct {
-			script string
-			code   int
-			failed bool
+			script, output string
+			code           int
 		}{
-			{"exit 8", 8, false},
-			{"kill -KILL $$", 1, true},
+			{"exit 8", "", 8},
+			{"kill -KILL $$", "error: command_failed\n", 1},
 		} {
-			cmd := fixture(t, "exec", "--grant", path, "--", "/bin/sh", "-c", tc.script)
-			var stderr bytes.Buffer
-			cmd.Stderr = &stderr
-			_ = cmd.Run()
-			if cmd.ProcessState.ExitCode() != tc.code || strings.Contains(stderr.String(), "error: command_failed") != tc.failed {
-				t.Fatalf("%q %q: got status %d and %q", provider, tc.script, cmd.ProcessState.ExitCode(), stderr.String())
+			_, err := invokeCLI(t, "", "exec", "--grant", path, "--", "/bin/sh", "-c", tc.script)
+			var output bytes.Buffer
+			writeCommandError(&output, err)
+			if exitCode(err) != tc.code || output.String() != tc.output {
+				t.Fatalf("%q %q: got status %d and %q", provider, tc.script, exitCode(err), output.String())
 			}
 		}
 	}

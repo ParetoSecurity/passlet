@@ -22,7 +22,7 @@ func init() {
 	if os.Getenv("PASSLET_CLI_FIXTURE") == "1" {
 		if err := run(); err != nil {
 			writeCommandError(os.Stderr, err)
-			os.Exit(1)
+			os.Exit(exitCode(err))
 		}
 		os.Exit(0)
 	}
@@ -77,6 +77,31 @@ func TestExecOverridesCredentialsWithoutPersisting(t *testing.T) {
 	content, _ := os.ReadFile(global)
 	if strings.Contains(string(content), "scoped-test-child") {
 		t.Fatal("persisted token in global Git config")
+	}
+}
+func TestExecPreservesChildExitStatus(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "grant.json")
+	for _, provider := range []string{"", "cloudflare"} {
+		data, _ := json.Marshal(passlet.Grant{Provider: provider, Token: "fixture-secret", ExpiresAt: time.Now().Add(time.Hour)})
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			script string
+			code   int
+			failed bool
+		}{
+			{"exit 8", 8, false},
+			{"kill -KILL $$", 1, true},
+		} {
+			cmd := fixture(t, "exec", "--grant", path, "--", "/bin/sh", "-c", tc.script)
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			_ = cmd.Run()
+			if cmd.ProcessState.ExitCode() != tc.code || strings.Contains(stderr.String(), "error: command_failed") != tc.failed {
+				t.Fatalf("%q %q: got status %d and %q", provider, tc.script, cmd.ProcessState.ExitCode(), stderr.String())
+			}
+		}
 	}
 }
 func TestExecRejectsExpiredGrant(t *testing.T) {
@@ -275,7 +300,7 @@ func TestFailedScopedExecDiscardsRejectedGrant(t *testing.T) {
 			})
 			args := []string{"exec", "--repos", "alice/repo", "--permissions", "contents:read", "--", "/bin/sh", "-c", "printf attempted; exit 7"}
 			output, err := invokeCLI(t, "", args...)
-			if err == nil || !strings.Contains(err.Error(), "command_failed") || output != "attempted" || checks != 1 {
+			if err == nil || output != "attempted" || checks != 1 {
 				t.Fatal("failed command was retried or not checked", err, checks)
 			}
 			if mode == "cache failure" {

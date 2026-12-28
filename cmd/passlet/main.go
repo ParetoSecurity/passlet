@@ -25,11 +25,26 @@ var errApproverRequiresMac = errors.New("approver_requires_the_macOS_build_of_Pa
 func main() { // coverage-ignore: Process exit adapter; command behavior is tested through run and subprocess integration tests.
 	if err := run(); err != nil {
 		writeCommandError(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
 }
+
+type childExitError int
+
+func (code childExitError) Error() string {
+	return fmt.Sprintf("command exited with status %d", int(code))
+}
+
+func exitCode(err error) int {
+	var child childExitError
+	if errors.As(err, &child) {
+		return int(child)
+	}
+	return 1
+}
 func writeCommandError(out io.Writer, err error) {
-	if errors.Is(err, errSetupRequiresMac) {
+	var child childExitError
+	if errors.Is(err, errSetupRequiresMac) || errors.As(err, &child) {
 		return
 	}
 	if errors.Is(err, errGitHubAppNameTaken) {
@@ -295,10 +310,13 @@ func commandResult(ctx context.Context, endpoint, grantFile string, grant passle
 		return nil
 	}
 	var exited *exec.ExitError
-	if grantFile == "" && errors.As(err, &exited) && ctx.Err() == nil {
+	if errors.As(err, &exited) && grantFile == "" && ctx.Err() == nil {
 		if cacheErr := passlet.DiscardRejectedGrant(ctx, endpoint, grant); cacheErr != nil {
 			return fmt.Errorf("command_failed: grant_cache_update_failed: %w", cacheErr)
 		}
+	}
+	if exited != nil && exited.Exited() {
+		return childExitError(exited.ExitCode())
 	}
 	return errors.New("command_failed")
 }

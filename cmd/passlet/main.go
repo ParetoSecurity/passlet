@@ -322,5 +322,5 @@ func commandResult(ctx context.Context, endpoint, grantFile string, grant passle
 		}
 		return childExitError(status.ExitStatus())
 	}
-	return errors.New("command_failed")
+	return fmt.Errorf("command_failed: %w", err)
 }

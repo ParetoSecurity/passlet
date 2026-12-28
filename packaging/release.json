@@ -1,25 +1,25 @@
 {
-  "version": "0.17.1",
+  "version": "0.18.0",
   "artifacts": {
     "macos": {
-      "url": "https://github.com/ParetoSecurity/passlet/releases/download/v0.17.1/passlet_0.17.1_macos.zip",
-      "sha256": "30c1b7d3a0f7d8516bae8efdeddde28adb5bf8ee1aaf80c1bf494cfd26111f25"
+      "url": "https://github.com/ParetoSecurity/passlet/releases/download/v0.18.0/passlet_0.18.0_macos.zip",
+      "sha256": "6a84bdd55f905feceefd1fb5504834e1db1987e2c1b60a4d18b2fe83e686b364"
     },
     "linux_amd64": {
-      "url": "https://github.com/ParetoSecurity/passlet/releases/download/v0.17.1/passlet_0.17.1_linux_amd64.tar.gz",
-      "sha256": "cd517fdf90eb7265553e8dc2d1194c4246ec4661ebaed04182bcb1f818be60ea"
+      "url": "https://github.com/ParetoSecurity/passlet/releases/download/v0.18.0/passlet_0.18.0_linux_amd64.tar.gz",
+      "sha256": "a99403d3e59a257204d28fb33b8f86b9243baa09dae9c518ee2b5204f41a34ac"
     },
     "linux_arm64": {
-      "url": "https://github.com/ParetoSecurity/passlet/releases/download/v0.17.1/passlet_0.17.1_linux_arm64.tar.gz",
-      "sha256": "43403580be871a99274c2e95d13144c91da3d528d2ead19ba4a660ffb07a7d50"
+      "url": "https://github.com/ParetoSecurity/passlet/releases/download/v0.18.0/passlet_0.18.0_linux_arm64.tar.gz",
+      "sha256": "eee3defd07194e1b942627e19a67bba726bc8c4a303ee8e5476697e3d19fdc40"
     }
   },
   "preparation": {
-    "run_id": 50816481368,
-    "source_sha": "cf79b5a8a9582d4a16af2394277e3c77454e0ac7"
+    "run_id": 52286438013,
+    "source_sha": "66c98c2164f91eb3f16a5828a1b61f10542bb0d2"
   },
   "checksums": {
-    "name": "passlet_0.17.1_SHA256SUMS",
-    "sha256": "0422d498a347087ed7b79cb184e6882d908d99a3636ffc9c1867ae5c21841296"
+    "name": "passlet_0.18.0_SHA256SUMS",
+    "sha256": "1a174830aa1f5ca1dde8b9e6fc56954f1f0d41f8ef3f518b27d847f13e7fa33f"
   }
 }

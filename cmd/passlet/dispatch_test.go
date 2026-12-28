@@ -107,7 +107,7 @@ func TestGrantExecutionValidation(t *testing.T) {
 		{"empty token", "", time.Now().Add(time.Hour), nil, "grant_expired_or_invalid"},
 		{"missing command", "fixture-secret", time.Now().Add(time.Hour), nil, "exec requires"},
 		{"out is request only", "fixture-secret", time.Now().Add(time.Hour), []string{"--out", "unused"}, "flag provided but not defined"},
-		{"child fails", "fixture-secret", time.Now().Add(time.Hour), []string{"--", "/bin/sh", "-c", "exit 7"}, "command_failed"},
+		{"child fails", "fixture-secret", time.Now().Add(time.Hour), []string{"--", "/bin/sh", "-c", "exit 7"}, "status 7"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data, _ := json.Marshal(passlet.Grant{Token: tc.token, ExpiresAt: tc.expiry})

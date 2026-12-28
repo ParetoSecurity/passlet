@@ -79,6 +79,31 @@ func TestExecOverridesCredentialsWithoutPersisting(t *testing.T) {
 		t.Fatal("persisted token in global Git config")
 	}
 }
+func TestExecPreservesChildExitStatus(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "grant.json")
+	for _, provider := range []string{"", "cloudflare"} {
+		data, _ := json.Marshal(passlet.Grant{Provider: provider, Token: "fixture-secret", ExpiresAt: time.Now().Add(time.Hour)})
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			args   []string
+			output string
+			code   int
+		}{
+			{[]string{"/bin/sh", "-c", "exit 8"}, "", 8},
+			{[]string{"/bin/sh", "-c", "kill -TERM $$"}, "", 143},
+			{[]string{"/nonexistent"}, "error: command_failed\n", 1},
+		} {
+			_, err := invokeCLI(t, "", append([]string{"exec", "--grant", path, "--"}, tc.args...)...)
+			var output bytes.Buffer
+			writeCommandError(&output, err)
+			if exitCode(err) != tc.code || output.String() != tc.output {
+				t.Fatalf("%q %q: got status %d and %q", provider, tc.args, exitCode(err), output.String())
+			}
+		}
+	}
+}
 func TestExecRejectsExpiredGrant(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "grant.json")
 	data, _ := json.Marshal(passlet.Grant{Token: "expired", ExpiresAt: time.Now().Add(-time.Hour)})
@@ -275,7 +300,7 @@ func TestFailedScopedExecDiscardsRejectedGrant(t *testing.T) {
 			})
 			args := []string{"exec", "--repos", "alice/repo", "--permissions", "contents:read", "--", "/bin/sh", "-c", "printf attempted; exit 7"}
 			output, err := invokeCLI(t, "", args...)
-			if err == nil || !strings.Contains(err.Error(), "command_failed") || output != "attempted" || checks != 1 {
+			if err == nil || output != "attempted" || checks != 1 {
 				t.Fatal("failed command was retried or not checked", err, checks)
 			}
 			if mode == "cache failure" {

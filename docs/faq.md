@@ -39,7 +39,7 @@ This bypasses cache lookup and storage, requiring fresh approval even if a match
 
 `--stdout` and `--out` are mutually exclusive. `--out` creates a mode-0600 file and refuses to overwrite an existing file. `--no-cache` leaves existing cached grants untouched. Every successful request prints a receipt on stderr. Without `--no-cache`, a cache miss requires fresh approval.
 
-Use `passlet exec --repos acme/project --permissions contents:read -- COMMAND` to reuse cached access or request approval when no matching grant exists. Denied approval or an unavailable Approver prevents the command from starting. `exec --grant` uses the supplied grant without requesting approval.
+Use `passlet exec --repos acme/project --permissions contents:read -- COMMAND` to reuse cached access or request approval when no matching grant exists. Denied approval or an unavailable Approver prevents the command from starting. `exec --grant` uses the supplied grant without requesting approval. When the command itself fails, `exec` exits with the command's own status, so scripts can tell apart results like `gh pr checks` returning 8 for pending checks. If a signal kills the command, the status is 128 plus the signal number, as in a shell. A Passlet error exits with 1 and prints a line starting with `error:`.
 
 ## What about scheduled tasks?
 

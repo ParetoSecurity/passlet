@@ -14,6 +14,7 @@ func TestCommandErrorOutput(t *testing.T) {
 	}{
 		{"explained platform requirement", errSetupRequiresMac, ""},
 		{"explained app conflict", errGitHubAppNameTaken, "\n"},
+		{"missing installation", errors.New("repository_not_installed"), "error: repository_not_installed\nYou can read public repositories over HTTPS without credentials or Passlet.\n"},
 		{"unexpected error", errors.New("connection failed"), "error: connection failed\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -52,6 +52,9 @@ func writeCommandError(out io.Writer, err error) {
 		return
 	}
 	_, _ = fmt.Fprintln(out, "error:", err)
+	if err.Error() == "repository_not_installed" {
+		_, _ = fmt.Fprintln(out, "You can read public repositories over HTTPS without credentials or Passlet.")
+	}
 }
 func run() error {
 	return runWithOverview(overview)
